@@ -188,6 +188,10 @@ void Application::drawCurrentState() {
         drawSearchKeyboard();
         return;
     }
+    if (state.currentMenuLevel == ADVANCED_MENU || state.currentMenuLevel == ADVANCED_RESULT) {
+        drawAdvanced();
+        return;
+    }
     std::stringstream ss;
     switch (state.currentMenuLevel) {
         case MENU_SECTION:
@@ -298,6 +302,10 @@ void Application::handleCommand(ControlMap cmd) {
     }
     if (state.currentMenuLevel == SEARCH_KEYBOARD) {
         handleSearchKeyboard(cmd);
+        return;
+    }
+    if (state.currentMenuLevel == ADVANCED_MENU || state.currentMenuLevel == ADVANCED_RESULT) {
+        handleAdvanced(cmd);
         return;
     }
     if (cmd == CMD_SEARCH) {
@@ -844,6 +852,107 @@ void Application::print_list() {
 }
 
 /////////////////
+// Advanced window: list of scripts from advanced.json, output displayed on screen
+
+void Application::openAdvanced() {
+    // reloaded each time: the file can be edited without restarting
+    scriptManager.load(cfg.get(Configuration::HOME_PATH) + "advanced.json");
+    if (advancedIndex >= (int)scriptManager.getScripts().size())
+        advancedIndex = 0;
+    state.currentMenuLevel = ADVANCED_MENU;
+    isButtonHeld = false;
+    renderComponent.resetValues();
+}
+
+void Application::runAdvancedScript() {
+    const auto& scripts = scriptManager.getScripts();
+    if (advancedIndex < 0 || advancedIndex >= (int)scripts.size())
+        return;
+    const ScriptItem& script = scripts[advancedIndex];
+
+    // the command is blocking: show a message while it runs
+    renderComponent.drawMessage(tr("advancedRunning", "Running") + " " + script.name + " ...");
+    renderComponent.update();
+
+    ScriptResult result = ScriptManager::run(script.command);
+    if (result.lines.empty())
+        result.lines.push_back(tr("advancedNoOutput", "(no output)"));
+    if (result.exitCode != 0) {
+        result.lines.push_back("");
+        result.lines.push_back(tr("advancedExitCode", "Exit code") + ": " + std::to_string(result.exitCode));
+    }
+    advancedLines = renderComponent.wrapTextLines(result.lines);
+    advancedTitle = script.name;
+    advancedScroll = 0;
+    state.currentMenuLevel = ADVANCED_RESULT;
+
+    // ignore the keys pressed while the script was running
+    SDL_Event ev;
+    while (SDL_PollEvent(&ev)) {}
+    isButtonHeld = false;
+    lastInputTime = SDL_GetTicks(); // don't turn the screen off right after a long script
+    renderComponent.resetValues();
+}
+
+void Application::handleAdvanced(ControlMap cmd) {
+    if (state.currentMenuLevel == ADVANCED_MENU) {
+        int n = scriptManager.getScripts().size();
+        switch (cmd) {
+            case CMD_UP:    if (n) advancedIndex = (advancedIndex + n - 1) % n; break;
+            case CMD_DOWN:  if (n) advancedIndex = (advancedIndex + 1) % n; break;
+            case CMD_ENTER: runAdvancedScript(); break;
+            case CMD_BACK:
+            case CMD_SYS_SETTINGS:
+                state.currentMenuLevel = APP_SETTINGS;
+                isButtonHeld = false;
+                renderComponent.resetValues();
+                break;
+            default: break;
+        }
+        return;
+    }
+
+    // ADVANCED_RESULT
+    int maxScroll = std::max(0, (int)advancedLines.size() - advancedVisibleLines);
+    int page = std::max(1, advancedVisibleLines - 1);
+    switch (cmd) {
+        case CMD_UP:        advancedScroll--; break;
+        case CMD_DOWN:      advancedScroll++; break;
+        case CMD_LEFT:
+        case CMD_PREV_PAGE: advancedScroll -= page; break;
+        case CMD_RIGHT:
+        case CMD_NEXT_PAGE: advancedScroll += page; break;
+        case CMD_ENTER:     runAdvancedScript(); return; // refresh
+        case CMD_BACK:
+            state.currentMenuLevel = ADVANCED_MENU;
+            isButtonHeld = false;
+            renderComponent.resetValues();
+            break;
+        case CMD_SYS_SETTINGS:
+            state.currentMenuLevel = APP_SETTINGS;
+            isButtonHeld = false;
+            renderComponent.resetValues();
+            break;
+        default: break;
+    }
+    advancedScroll = std::max(0, std::min(advancedScroll, maxScroll));
+}
+
+void Application::drawAdvanced() {
+    if (state.currentMenuLevel == ADVANCED_MENU) {
+        std::vector<Settings::I18nSetting> items;
+        for (const ScriptItem& s : scriptManager.getScripts())
+            items.push_back({s.name, s.description});
+        if (items.empty())
+            items.push_back({tr("advancedNoScript", "No script found"), "advanced.json"});
+        renderComponent.drawSettingsMenu(tr("advanced", "Advanced"), items, advancedIndex);
+        return;
+    }
+    std::string footer = tr("advancedHint", "A: Refresh  B: Back  UP/DOWN L1/R1: Scroll");
+    advancedVisibleLines = renderComponent.drawTextScreen(advancedTitle, advancedLines, advancedScroll, footer);
+}
+
+/////////////////
 // Folder view
 
 bool Application::isFolderViewActive() {
@@ -1268,6 +1377,12 @@ void Application::settingsChanged(const std::string& key, const std::string& val
         isHelpDisplayed = true;
         isButtonHeld = false; // avoid key repeat of ENTER
         return; // drawn by drawCurrentState(), nothing to save in ini
+    }
+    else if(key == Configuration::ADVANCED)
+    {
+        if (isApplicationStarted)
+            openAdvanced();
+        return; // nothing to save in ini
     }
     else if(key == Configuration::FOLDER_VIEW)
     {

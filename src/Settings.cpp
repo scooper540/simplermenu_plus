@@ -355,6 +355,10 @@ void AppSettings::showHelp() {
     std::cout << "SHOW HELP ..." << std::endl;
     notifySettingsChange(Configuration::HELP, "HELP");
 }
+void AppSettings::showAdvanced() {
+    std::cout << "SHOW ADVANCED ..." << std::endl;
+    notifySettingsChange(Configuration::ADVANCED, "ADVANCED");
+}
 void AppSettings::disableAutorun() {
     std::cout << "DISABLE AUTORUN" << std::endl;
     currentValue = "OFF";

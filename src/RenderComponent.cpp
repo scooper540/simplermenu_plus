@@ -763,6 +763,104 @@ bool RenderComponent::drawFullScreenImage(const std::string& imagePath)
     return true;
 }
 
+// Area used by drawTextScreen / wrapTextLines
+static int textScreenMargin(int screenW) { return screenW / 20; }
+
+std::vector<std::string> RenderComponent::wrapTextLines(const std::vector<std::string>& lines)
+{
+    std::string fontPath = cfg.getThemePath() + theme.getValue(Configuration::SETTINGS_FONT);
+    if (settingsFont == nullptr)
+        settingsFont = TTF_OpenFont(fontPath.c_str(), theme.getIntValue(Configuration::SETTINGS_ITEM_FONT_SIZE));
+
+    int maxW = screen->w - 2 * textScreenMargin(screen->w);
+    std::vector<std::string> result;
+    for (const std::string& line : lines) {
+        int w = 0;
+        if (!settingsFont || line.empty() || (TTF_SizeUTF8(settingsFont, line.c_str(), &w, nullptr) == 0 && w <= maxW)) {
+            result.push_back(line);
+            continue;
+        }
+        // too wide: cut on UTF-8 character boundaries, at the last space when possible
+        std::string current;
+        size_t i = 0;
+        while (i < line.size()) {
+            size_t len = 1;
+            while (i + len < line.size() && (static_cast<unsigned char>(line[i + len]) & 0xC0) == 0x80)
+                len++;
+            std::string candidate = current + line.substr(i, len);
+            TTF_SizeUTF8(settingsFont, candidate.c_str(), &w, nullptr);
+            if (w > maxW && !current.empty()) {
+                size_t sp = current.rfind(' ');
+                if (sp != std::string::npos && sp > current.size() / 2) {
+                    result.push_back(current.substr(0, sp));
+                    current = current.substr(sp + 1);
+                } else {
+                    result.push_back(current);
+                    current.clear();
+                }
+                continue; // retry this character on the new line
+            }
+            current = candidate;
+            i += len;
+        }
+        result.push_back(current);
+    }
+    return result;
+}
+
+int RenderComponent::drawTextScreen(const std::string& title, const std::vector<std::string>& lines,
+                                    int firstLine, const std::string& footer)
+{
+    std::string backgroundPath = cfg.getThemePath() + theme.getValue(Configuration::SETTINGS_BACKGROUND);
+    std::string fontPath = cfg.getThemePath() + theme.getValue(Configuration::SETTINGS_FONT);
+    if (settingsFont == nullptr)
+        settingsFont = TTF_OpenFont(fontPath.c_str(), theme.getIntValue(Configuration::SETTINGS_ITEM_FONT_SIZE));
+    if (titleFont == nullptr)
+        titleFont = TTF_OpenFont(fontPath.c_str(), theme.getIntValue(Configuration::SETTINGS_TITLE_FONT_SIZE));
+    if (background == nullptr || lastLoadedBackground != backgroundPath)
+        setBackground(backgroundPath);
+    if (background)
+        SDL_BlitSurface(background, NULL, screen, NULL);
+    else
+        clearScreen();
+
+    renderText(title, titleFont,
+               theme.getIntValue(Configuration::SETTINGS_TITLE_X), theme.getIntValue(Configuration::SETTINGS_TITLE_Y),
+               theme.getColor(Configuration::SETTINGS_TITLE_COLOR), theme.getIntValue(Configuration::SETTINGS_TITLE_ALIGNMENT));
+
+    int W = screen->w;
+    int H = screen->h;
+    int margin = textScreenMargin(W);
+    int lineH = settingsFont ? TTF_FontLineSkip(settingsFont) : 20;
+    int top = theme.getIntValue(Configuration::SETTINGS_ITEM_START_Y) - lineH / 2;
+    if (top < H / 10) top = H / 10;
+    int bottom = H * 90 / 100;
+
+    // dark box behind the text for readability
+    SDL_Rect box = {(Sint16)(margin / 2), (Sint16)(top - 4), (Uint16)(W - margin), (Uint16)(bottom - top + 8)};
+    SDL_FillRect(screen, &box, SDL_MapRGB(screen->format, 15, 15, 15));
+
+    int visible = std::max(1, (bottom - top) / lineH);
+    const SDL_Color textColor = {230, 230, 230};
+    for (int i = 0; i < visible && firstLine + i < (int)lines.size(); i++) {
+        const std::string& l = lines[firstLine + i];
+        if (!l.empty())
+            renderText(l, settingsFont, margin, top + i * lineH + lineH / 2, textColor, 0);
+    }
+
+    // scroll position on the right
+    if ((int)lines.size() > visible) {
+        int barH = std::max(10, (bottom - top) * visible / (int)lines.size());
+        int barY = top + (bottom - top - barH) * firstLine / std::max(1, (int)lines.size() - visible);
+        SDL_Rect bar = {(Sint16)(W - margin / 2 - 6), (Sint16)barY, 4, (Uint16)barH};
+        SDL_Color sel = theme.getColor(Configuration::SEL_ITEM_FONT_COLOR);
+        SDL_FillRect(screen, &bar, SDL_MapRGB(screen->format, sel.r, sel.g, sel.b));
+    }
+
+    renderText(footer, settingsFont, W / 2, H * 95 / 100, {255, 255, 255}, 1);
+    return visible;
+}
+
 // On screen keyboard used by the ROM search
 //  - title : window title
 //  - query : text typed so far

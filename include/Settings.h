@@ -114,7 +114,7 @@ public:
     void navigateLeft() override {
         std::cout << "navigate Left" << std::endl;
         if (settingsMap[currentKey].enabled) {
-            if(currentKey == Configuration::UPDATE_CACHES || currentKey == Configuration::QUIT || currentKey == Configuration::HELP)
+            if(currentKey == Configuration::UPDATE_CACHES || currentKey == Configuration::QUIT || currentKey == Configuration::HELP || currentKey == Configuration::ADVANCED)
                 return;// do not trigger in case of quit or update cache
             if (currentKey == Configuration::AUTORUN) {
                 disableAutorun(); // autorun can only be disabled here, it is enabled from the ROM settings
@@ -164,7 +164,7 @@ public:
     void navigateRight() override {
         std::cout << "navigate Right" << std::endl;
         if (settingsMap[currentKey].enabled) {
-            if(currentKey == Configuration::UPDATE_CACHES || currentKey == Configuration::QUIT || currentKey == Configuration::HELP)
+            if(currentKey == Configuration::UPDATE_CACHES || currentKey == Configuration::QUIT || currentKey == Configuration::HELP || currentKey == Configuration::ADVANCED)
                 return;// do not trigger in case of quit or update cache
             if (currentKey == Configuration::AUTORUN) {
                 disableAutorun(); // autorun can only be disabled here, it is enabled from the ROM settings
@@ -231,6 +231,9 @@ public:
             else if (currentKey == Configuration::HELP) {
                 showHelp();
             }
+            else if (currentKey == Configuration::ADVANCED) {
+                showAdvanced();
+            }
             else if (currentKey == Configuration::AUTORUN) {
                 disableAutorun();
             }
@@ -249,6 +252,7 @@ public:
     void quitApplication();
     void updateCache();
     void showHelp();
+    void showAdvanced();
     void disableAutorun();
     void updateWifi();
     void updateRotation();

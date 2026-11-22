@@ -409,6 +409,11 @@ public:
     void drawMessage(const std::string& msg);
     void drawHelp();
     bool drawFullScreenImage(const std::string& imagePath);
+    // Text output window (Advanced scripts): lines must be wrapped with wrapTextLines()
+    // Returns the number of lines visible on screen
+    int drawTextScreen(const std::string& title, const std::vector<std::string>& lines,
+                       int firstLine, const std::string& footer);
+    std::vector<std::string> wrapTextLines(const std::vector<std::string>& lines);
     void drawSearchKeyboard(const std::string& title, const std::string& query,
                             const std::vector<std::vector<std::string>>& keys, int selRow, int selCol,
                             const std::string& info, const std::string& hint);

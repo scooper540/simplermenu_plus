@@ -27,6 +27,7 @@
 #include "I18n.h"
 #include "FavoriteManager.h"
 #include "SectionManager.h"
+#include "ScriptManager.h"
 
 
 namespace pt = boost::property_tree;
@@ -99,6 +100,19 @@ private:
     void openFolderAtRom(int romIndex);
     void openFolderRoot();
     bool handleFolderView(ControlMap cmd);
+
+    // Advanced window (Settings > Advanced): scripts from advanced.json
+    ScriptManager scriptManager;
+    int advancedIndex = 0;                 // selected script
+    std::string advancedTitle;             // name of the script displayed
+    std::vector<std::string> advancedLines;// wrapped output of the last script
+    int advancedScroll = 0;
+    int advancedVisibleLines = 1;          // returned by the renderer, used for paging
+
+    void openAdvanced();
+    void runAdvancedScript();
+    void handleAdvanced(ControlMap cmd);
+    void drawAdvanced();
 
     bool inSearchResults = false;          // menu currently holds the search results
     std::string searchScope;               // system searched, empty = all systems
