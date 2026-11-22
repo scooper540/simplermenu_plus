@@ -161,6 +161,13 @@ public:
     void launchRom(const std::string& systemName, const std::string& romName, const std::string& romPath);
     void checkAutorun();
 
+    // Charging screen: shown at boot when the charger is plugged, until START is pressed.
+    // The screen is turned off quickly and the CPU governor set to powersave meanwhile.
+    bool isChargingScreen = false;
+    std::string savedCpuGovernor;          // restored when leaving the charging screen
+    bool checkChargingScreen();
+    void exitChargingScreen();
+
     bool isInteger(const std::string &s);
 
     /**

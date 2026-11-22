@@ -21,6 +21,7 @@
 #include "SectionManager.h"
 
 #define SCREEN_TIMEOUT_MS 60000 // 60s
+#define CHARGING_SCREEN_TIMEOUT_MS 10000 // 10s on the charging screen
 
 #ifdef POWKIDDY
 Application::Application() : Application(".", "./.state") {}
@@ -180,6 +181,11 @@ Application::Application(const std::string& szBasePath, const std::string& szSta
 }
 
 void Application::drawCurrentState() {
+    if (isChargingScreen) {
+        if (!renderComponent.drawFullScreenImage(cfg.getThemePath() + "charging.png"))
+            renderComponent.drawMessage(tr("charging", "Charging...") + "\n\n" + tr("chargingHint", "Press START to continue"));
+        return; // battery level is drawn over by the main loop
+    }
     if (isHelpDisplayed) {
         renderComponent.drawHelp();
         return;
@@ -291,6 +297,12 @@ void Application::drawCurrentState() {
 }
 
 void Application::handleCommand(ControlMap cmd) {
+    // Charging screen: only START leaves it
+    if (isChargingScreen) {
+        if (cmd == CMD_SYS_SETTINGS)
+            exitChargingScreen();
+        return;
+    }
     // While the help image is displayed, only START (CMD_SYS_SETTINGS) closes it
     if (isHelpDisplayed) {
         if (cmd == CMD_SYS_SETTINGS) {
@@ -748,7 +760,9 @@ bool Application::isInteger(const std::string &s) {
 
 void Application::run() {
     isApplicationStarted = true;
-    checkAutorun();
+    // Charger plugged at boot: charging screen first, autorun is done when leaving it
+    if (!checkChargingScreen())
+        checkAutorun();
     bool isRunning = true;
     SDL_Event event;
 
@@ -801,6 +815,11 @@ void Application::run() {
                     {
                         std::ofstream(SYS_BACKLIGHT_POWER) << "0";
                         screenOff = false;
+                        if (isChargingScreen) {
+                            // on the charging screen the key only wakes the screen up
+                            lastInputTime = SDL_GetTicks();
+                            break;
+                        }
                     }
                     lastInputTime = SDL_GetTicks();
                     isButtonHeld = true;
@@ -827,10 +846,16 @@ void Application::run() {
             frameCount = 0;
             fpsTimer = SDL_GetTicks();
         }
-        if (!screenOff && SDL_GetTicks() - lastInputTime > SCREEN_TIMEOUT_MS) 
+        Uint32 screenTimeout = isChargingScreen ? CHARGING_SCREEN_TIMEOUT_MS : SCREEN_TIMEOUT_MS;
+        if (!screenOff && SDL_GetTicks() - lastInputTime > screenTimeout) 
         {
             std::ofstream(SYS_BACKLIGHT_POWER) << "1";
             screenOff = true;
+        }
+        if (screenOff && isChargingScreen) {
+            // nothing to display: don't draw, just poll the buttons a few times per second
+            SDL_Delay(200);
+            continue;
         }
         drawCurrentState();
 
@@ -1278,6 +1303,50 @@ void Application::launchRom() {
     const Rom& currentRom = menu.getSystems()[state.currentSystemIndex].getRoms()[state.currentRomIndex];
     std::string systemName = currentRom.getOriginalSystem().empty() ? menu.getSystems()[state.currentSystemIndex].getTitle() : currentRom.getOriginalSystem();
     launchRom(systemName, currentRom.getTitle(), currentRom.getPath());
+}
+
+// Charging screen, once per boot (same /tmp marker logic as the autorun)
+bool Application::checkChargingScreen() {
+    const char* marker = "/tmp/simplermenu_charging.done";
+    if (boost::filesystem::exists(marker))
+        return false;
+    std::ofstream(marker) << "1";
+
+    std::string status;
+    std::ifstream statusFile(SYS_BATTERY_STATUS);
+    if (!(statusFile >> status))
+        return false;
+    // "Full" = charger plugged and battery already full
+    if (status != "Charging" && status != "Full")
+        return false;
+
+    std::cout << "Charger plugged at boot (" << status << "): charging screen" << std::endl;
+    isChargingScreen = true;
+
+    // Lower the power state: powersave CPU governor if available
+    std::ifstream govFile(SYS_CPU_GOVERNOR);
+    std::string available;
+    std::getline(std::ifstream(SYS_CPU_AVAILABLE_GOVERNORS), available);
+    if ((govFile >> savedCpuGovernor) && available.find("powersave") != std::string::npos) {
+        std::ofstream(SYS_CPU_GOVERNOR) << "powersave";
+        std::cout << "CPU governor: " << savedCpuGovernor << " -> powersave" << std::endl;
+    } else {
+        savedCpuGovernor.clear();
+    }
+    return true;
+}
+
+void Application::exitChargingScreen() {
+    isChargingScreen = false;
+    if (!savedCpuGovernor.empty()) {
+        std::ofstream(SYS_CPU_GOVERNOR) << savedCpuGovernor;
+        std::cout << "CPU governor restored: " << savedCpuGovernor << std::endl;
+        savedCpuGovernor.clear();
+    }
+    isButtonHeld = false; // START must not repeat in the menu
+    renderComponent.freeFullScreenImage();
+    renderComponent.resetValues();
+    checkAutorun(); // deferred autorun, if any
 }
 
 // Launch the autorun ROM once per boot.
