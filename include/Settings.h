@@ -149,6 +149,9 @@ public:
             
             } else if (currentKey == Configuration::SHOW_FPS) {
                 updateShowFPS();
+
+            } else if (currentKey == Configuration::FOLDER_VIEW) {
+                updateBoolSetting();
             
             } else if (currentKey == Configuration::LANGUAGE) {
                 updateLanguage(false);
@@ -196,6 +199,9 @@ public:
 
             } else if (currentKey == Configuration::SHOW_FPS) {
                 updateShowFPS();
+
+            } else if (currentKey == Configuration::FOLDER_VIEW) {
+                updateBoolSetting();
 
             } else if (currentKey == Configuration::LANGUAGE) {
                 updateLanguage(true);
@@ -376,19 +382,32 @@ public:
         return "ROM." + system + "-" + rom;
     }
     // Index of each line displayed in the ROM settings window
-    enum RomSettingLine { LINE_CORE = 0, LINE_AUTORUN, LINE_SCALING, LINE_COUNT };
+    enum RomSettingLine { LINE_CORE = 0, LINE_AUTORUN, LINE_SCALING, LINE_FILTER, LINE_COUNT };
 
-    // Scaling modes: id stored in config.ini / passed to the launcher, and displayed label
-    static const std::vector<std::pair<std::string, std::string>>& scalingModes();
-    static std::string getScalingKey(const std::string& system, const std::string& rom) {
-        // same suffix as the ROM key: SCALING.<system>-<rom>
-        return Configuration::SCALING_PREFIX + getKey(system, rom).substr(4);
+    // Per ROM option chosen in a list (scaling, filter...), stored in config.ini as
+    // <prefix><system>-<rom>=<id> and passed to the launchers in an environment variable
+    struct ListOption {
+        std::string prefix;                                      // ini section, e.g. "SCALING."
+        std::vector<std::pair<std::string, std::string>> values; // id, displayed label
+        std::string defaultId;
+        std::string envName;                                     // environment variable for the launchers
+    };
+    static const ListOption& scalingOption();
+    static const ListOption& filterOption();
+    static const std::vector<const ListOption*>& listOptions();
+
+    static std::string getOptionKey(const ListOption& opt, const std::string& system, const std::string& rom) {
+        // same suffix as the ROM key: <prefix><system>-<rom>
+        return opt.prefix + getKey(system, rom).substr(4);
     }
+    // id of the option for a ROM (default if not set or unknown)
+    static std::string getOptionValue(Configuration& cfg, const ListOption& opt,
+                                      const std::string& system, const std::string& rom);
+    std::string getOptionLabel(const ListOption& opt);       // for the current ROM
+    void updateOption(const ListOption& opt, bool increase); // for the current ROM
+
     bool isAutorun();
     void toggleAutorun();
-    std::string getScaling();       // scaling id of the current ROM
-    std::string getScalingLabel();  // displayed label of the current ROM scaling
-    void updateScaling(bool increase);
 
     void updateRomOverclock(bool increase);
     void updateAutoStart(bool increase);

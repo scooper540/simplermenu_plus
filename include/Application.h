@@ -80,6 +80,26 @@ private:
     bool isHelpDisplayed = false; // fullscreen help image shown, closed with START
 
     // ROM search (button Y): global from sections/systems, per system from a ROM list
+    // Folder view of the ROM list (APPLICATION.folderView): ROMs stored in sub folders
+    // ("folder/file" titles) are displayed as folders that can be opened
+    struct FolderEntry {
+        bool isFolder;
+        std::string name;   // folder name or ROM file name
+        int romIndex;       // index in the system ROM list, -1 for a folder
+    };
+    std::vector<FolderEntry> folderEntries;
+    std::string currentFolder;             // "" = system root, else "a" or "a/b"
+    int folderIndex = 0;                   // selected entry
+    int folderSystemIndex = -1;            // system the entries were built for, -1 = rebuild
+    bool folderEntriesDirty = true;
+
+    bool isFolderViewActive();
+    void syncFolderView();
+    void buildFolderEntries();
+    void openFolderAtRom(int romIndex);
+    void openFolderRoot();
+    bool handleFolderView(ControlMap cmd);
+
     bool inSearchResults = false;          // menu currently holds the search results
     std::string searchScope;               // system searched, empty = all systems
     std::string searchQuery;

@@ -28,7 +28,7 @@ AppSettings::AppSettings(Configuration& cfg, I18n& i18n,
         Configuration::SHOW_FPS, Configuration::OVERCLOCK, Configuration::THEME,
         Configuration::THUMBNAIL_TYPE,
         Configuration::USB_MODE, Configuration::WIFI, Configuration::ROTATION,
-        Configuration::LANGUAGE,
+        Configuration::LANGUAGE, Configuration::FOLDER_VIEW,
         Configuration::UPDATE_CACHES, Configuration::CORE_SETTINGS,
         Configuration::RESTART, Configuration::QUIT
 #else
@@ -37,6 +37,7 @@ AppSettings::AppSettings(Configuration& cfg, I18n& i18n,
         Configuration::LANGUAGE,
         Configuration::THUMBNAIL_TYPE,
         Configuration::AUTORUN,
+        Configuration::FOLDER_VIEW,
         Configuration::UPDATE_CACHES, 
         Configuration::HELP,
         Configuration::ADVANCED,
@@ -363,14 +364,68 @@ void AppSettings::disableAutorun() {
     notifySettingsChange(Configuration::AUTORUN, currentValue);
 }
 
-const std::vector<std::pair<std::string, std::string>>& RomSettings::scalingModes() {
-    static const std::vector<std::pair<std::string, std::string>> modes = {
-        {"fullscreen", "Full Screen"},
-        {"core",       "Core Output"},
-        {"integer",    "Integer Scale"},
-        {"fullheight", "Scale Full Height"}
+const RomSettings::ListOption& RomSettings::scalingOption() {
+    static const ListOption opt = {
+        Configuration::SCALING_PREFIX,
+        {
+            {"fullscreen", "Full Screen"},
+            {"core",       "Core Output"},
+            {"integer",    "Integer Scale"},
+            {"fullheight", "Scale Full Height"}
+        },
+        "fullscreen",
+        "SIMPLERMENU_SCALING"
     };
-    return modes;
+    return opt;
+}
+
+const RomSettings::ListOption& RomSettings::filterOption() {
+    static const ListOption opt = {
+        Configuration::FILTER_PREFIX,
+        {
+            {"bicubic",          "Bicubic"},
+            {"bilinear",         "Bilinear"},
+            {"nearest",          "Nearest"},
+            {"software_nearest", "Software Nearest"},
+            {"catmull",          "Catmull"},
+            {"sharp_bilinear",   "Sharp Bilinear"},
+            {"lanczos",          "Lanczos"}
+        },
+        "nearest",
+        "SIMPLERMENU_FILTER"
+    };
+    return opt;
+}
+
+const std::vector<const RomSettings::ListOption*>& RomSettings::listOptions() {
+    static const std::vector<const ListOption*> options = { &scalingOption(), &filterOption() };
+    return options;
+}
+
+std::string RomSettings::getOptionValue(Configuration& cfg, const ListOption& opt,
+                                        const std::string& system, const std::string& rom) {
+    std::string id = cfg.getOrDefault(getOptionKey(opt, system, rom), opt.defaultId);
+    for (const auto& v : opt.values)
+        if (v.first == id) return id;
+    return opt.defaultId; // unknown value in ini -> default
+}
+
+std::string RomSettings::getOptionLabel(const ListOption& opt) {
+    std::string id = getOptionValue(cfg, opt, currentSystem, currentRom);
+    for (const auto& v : opt.values)
+        if (v.first == id) return v.second;
+    return id;
+}
+
+void RomSettings::updateOption(const ListOption& opt, bool increase) {
+    std::string id = getOptionValue(cfg, opt, currentSystem, currentRom);
+    int n = opt.values.size();
+    int idx = 0;
+    for (int i = 0; i < n; i++)
+        if (opt.values[i].first == id) idx = i;
+    idx = (idx + (increase ? 1 : n - 1)) % n;
+    std::cout << "UPDATING " << opt.prefix << " " << opt.values[idx].first << std::endl;
+    notifySettingsChange(getOptionKey(opt, currentSystem, currentRom), opt.values[idx].first);
 }
 
 bool RomSettings::isAutorun() {
@@ -393,32 +448,6 @@ void RomSettings::toggleAutorun() {
     }
     std::cout << "UPDATING AUTORUN: " << value << std::endl;
     notifySettingsChange(Configuration::AUTORUN, value);
-}
-
-std::string RomSettings::getScaling() {
-    std::string id = cfg.getOrDefault(getScalingKey(currentSystem, currentRom), scalingModes().front().first);
-    for (const auto& mode : scalingModes())
-        if (mode.first == id) return id;
-    return scalingModes().front().first; // unknown value in ini -> default
-}
-
-std::string RomSettings::getScalingLabel() {
-    std::string id = getScaling();
-    for (const auto& mode : scalingModes())
-        if (mode.first == id) return mode.second;
-    return scalingModes().front().second;
-}
-
-void RomSettings::updateScaling(bool increase) {
-    const auto& modes = scalingModes();
-    std::string id = getScaling();
-    int n = modes.size();
-    int idx = 0;
-    for (int i = 0; i < n; i++)
-        if (modes[i].first == id) idx = i;
-    idx = (idx + (increase ? 1 : n - 1)) % n;
-    std::cout << "UPDATING SCALING: " << modes[idx].first << std::endl;
-    notifySettingsChange(getScalingKey(currentSystem, currentRom), modes[idx].first);
 }
 
 void RomSettings::updateRomOverclock(bool increase) {

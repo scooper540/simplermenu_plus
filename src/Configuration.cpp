@@ -56,7 +56,9 @@ const std::string Configuration::AUTORUN = std::string("APPLICATION.autorun");
 const std::string Configuration::AUTORUN_PATH = std::string("AUTORUN.path");
 const std::string Configuration::AUTORUN_SYSTEM = std::string("AUTORUN.system");
 const std::string Configuration::SCALING_PREFIX = std::string("SCALING.");
+const std::string Configuration::FILTER_PREFIX = std::string("FILTER.");
 const std::string Configuration::HELP = std::string("APPLICATION.help");
+const std::string Configuration::FOLDER_VIEW = std::string("APPLICATION.folderView");
 const std::string Configuration::ADVANCED = std::string("APPLICATION.advanced");
 
 // CONFIG . SYSTEM section

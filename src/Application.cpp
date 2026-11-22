@@ -61,6 +61,9 @@ Application::Application(const std::string& szBasePath, const std::string& szSta
     // Language observers
     attach(&romSettings);
 
+    // keys added after the first release: give them a default value if missing from config.ini
+    cfg.set(Configuration::FOLDER_VIEW, cfg.getOrDefault(Configuration::FOLDER_VIEW, "false"));
+
     romSettings.initializeSettings();
     systemSettings.initializeSettings();
     appSettings.initializeSettings();
@@ -215,6 +218,27 @@ void Application::drawCurrentState() {
         case MENU_ROM:
         {
             std::vector<std::pair<std::string, std::string>> romData;
+            if (isFolderViewActive()) {
+                syncFolderView();
+                const System& system = menu.getSystems()[state.currentSystemIndex];
+                const auto& roms = system.getRoms();
+                // system root folder = rom path without its "folder/file" title
+                std::string root;
+                if (!roms.empty() && roms[0].getPath().size() >= roms[0].getTitle().size())
+                    root = roms[0].getPath().substr(0, roms[0].getPath().size() - roms[0].getTitle().size());
+                std::string prefix = currentFolder.empty() ? "" : currentFolder + "/";
+                for (const FolderEntry& e : folderEntries) {
+                    if (e.isFolder)
+                        // ".folder" is removed by getAlias (stem), the fake path lets loadThumbnail
+                        // find an image named like the folder
+                        romData.push_back({"[" + e.name + "].folder", root + prefix + e.name + "/" + e.name});
+                    else
+                        romData.push_back({e.name, roms[e.romIndex].getPath()});
+                }
+                std::string title = system.getTitle() + (currentFolder.empty() ? "" : " / " + currentFolder);
+                renderComponent.drawRomList(title, romData, folderIndex);
+                break;
+            }
             for (const Rom& rom : menu.getSystems()[state.currentSystemIndex].getRoms()) {
                 romData.push_back({rom.getTitle(), rom.getPath()});
             }
@@ -244,7 +268,8 @@ void Application::drawCurrentState() {
             // Order must match RomSettings::RomSettingLine
             romData.push_back({i18n.get("coreOverride"), romSettings.getDefaultCore(cache)}); //get selected core for this rom
             romData.push_back({i18n.get("autorun"), romSettings.isAutorun() ? "ON" : "OFF"});
-            romData.push_back({i18n.get("scaling"), romSettings.getScalingLabel()});
+            romData.push_back({tr("scaling", "Scaling"), romSettings.getOptionLabel(RomSettings::scalingOption())});
+            romData.push_back({tr("filtering", "Filtering"), romSettings.getOptionLabel(RomSettings::filterOption())});
             renderComponent.drawSettingsMenu(i18n.get("romSettings"), romData, currentRomSettingsIndex);
             break;
         }
@@ -288,6 +313,10 @@ void Application::handleCommand(ControlMap cmd) {
     // Leaving the search results: restore the menu as it was before the search
     if (inSearchResults && state.currentMenuLevel == MENU_ROM && cmd == CMD_BACK) {
         closeSearch();
+        return;
+    }
+    if (state.currentMenuLevel == MENU_ROM && isFolderViewActive() && handleFolderView(cmd)) {
+        cfg.saveState(state);
         return;
     }
     switch (state.currentMenuLevel) {
@@ -408,6 +437,7 @@ void Application::handleCommand(ControlMap cmd) {
                 state.currentMenuLevel = MenuLevel::MENU_ROM;
                 state.previousMenuLevel = MenuLevel::MENU_SYSTEM;
                 state.currentRomIndex = 0;
+                openFolderRoot();
                 renderComponent.resetValues();
             } else if (cmd == CMD_UP || cmd == CMD_LEFT) { // UP
                 //check if theme is grid or standard
@@ -553,6 +583,7 @@ void Application::handleCommand(ControlMap cmd) {
                 populateMenu(menu);
                 state.currentRomIndex = currentRomIndex;
                 state.currentSystemIndex = menu.getSystemIndexByName(sysName);
+                folderEntriesDirty = true;
                 //renderComponent.resetValues();
             }
 
@@ -682,7 +713,10 @@ void Application::handleCommand(ControlMap cmd) {
                 if (left || right || cmd == CMD_ENTER) romSettings.toggleAutorun();
                 break;
             case RomSettings::LINE_SCALING:
-                if (left || right) romSettings.updateScaling(right);
+                if (left || right) romSettings.updateOption(RomSettings::scalingOption(), right);
+                break;
+            case RomSettings::LINE_FILTER:
+                if (left || right) romSettings.updateOption(RomSettings::filterOption(), right);
                 break;
         }
 
@@ -807,6 +841,150 @@ void Application::print_list() {
             std::cout << "  System: " << system.getTitle() <<  " -> Rom: " << rom.getTitle() << std::endl;
         }
     }
+}
+
+/////////////////
+// Folder view
+
+bool Application::isFolderViewActive() {
+    if (inSearchResults)
+        return false;
+    if (cfg.getOrDefault(Configuration::FOLDER_VIEW, "false") != "true")
+        return false;
+    if (state.currentSystemIndex < 0 || state.currentSystemIndex >= (int)menu.getSystems().size())
+        return false;
+    return !menu.getSystems()[state.currentSystemIndex].isVirtual();
+}
+
+// (Re)build the entries when the system changed or the content changed
+void Application::syncFolderView() {
+    if (folderSystemIndex != state.currentSystemIndex)
+        openFolderAtRom(state.currentRomIndex); // e.g. coming back from a game: reopen its folder
+    else if (folderEntriesDirty)
+        buildFolderEntries();
+}
+
+void Application::buildFolderEntries() {
+    folderEntries.clear();
+    folderEntriesDirty = false;
+    const auto& roms = menu.getSystems()[state.currentSystemIndex].getRoms();
+    std::string prefix = currentFolder.empty() ? "" : currentFolder + "/";
+
+    std::set<std::string> folders;
+    std::vector<FolderEntry> files;
+    for (int i = 0; i < (int)roms.size(); i++) {
+        const std::string& title = roms[i].getTitle();
+        if (title.compare(0, prefix.size(), prefix) != 0)
+            continue;
+        std::string rest = title.substr(prefix.size());
+        size_t pos = rest.find('/');
+        if (pos == std::string::npos)
+            files.push_back({false, rest, i});
+        else
+            folders.insert(rest.substr(0, pos));
+    }
+    // folders first (sorted), then the ROMs in the list order
+    for (const auto& f : folders)
+        folderEntries.push_back({true, f, -1});
+    folderEntries.insert(folderEntries.end(), files.begin(), files.end());
+
+    if (folderEntries.empty() && !currentFolder.empty()) {
+        // folder doesn't exist anymore
+        currentFolder.clear();
+        buildFolderEntries();
+        return;
+    }
+    if (folderIndex >= (int)folderEntries.size())
+        folderIndex = folderEntries.empty() ? 0 : folderEntries.size() - 1;
+    if (folderIndex < 0)
+        folderIndex = 0;
+    if (!folderEntries.empty() && !folderEntries[folderIndex].isFolder)
+        state.currentRomIndex = folderEntries[folderIndex].romIndex;
+}
+
+void Application::openFolderAtRom(int romIndex) {
+    folderSystemIndex = state.currentSystemIndex;
+    const auto& roms = menu.getSystems()[state.currentSystemIndex].getRoms();
+    currentFolder.clear();
+    if (romIndex >= 0 && romIndex < (int)roms.size()) {
+        const std::string& title = roms[romIndex].getTitle();
+        size_t pos = title.rfind('/');
+        if (pos != std::string::npos)
+            currentFolder = title.substr(0, pos);
+    }
+    folderIndex = 0;
+    buildFolderEntries();
+    for (int i = 0; i < (int)folderEntries.size(); i++)
+        if (folderEntries[i].romIndex == romIndex) {
+            folderIndex = i;
+            break;
+        }
+}
+
+void Application::openFolderRoot() {
+    folderSystemIndex = state.currentSystemIndex;
+    currentFolder.clear();
+    folderIndex = 0;
+    folderEntriesDirty = true;
+}
+
+// Commands of the ROM list in folder view. Returns true if the command was handled,
+// false to let the normal ROM list handle it (the selected ROM is in state.currentRomIndex)
+bool Application::handleFolderView(ControlMap cmd) {
+    syncFolderView();
+    int n = folderEntries.size();
+    if (n == 0)
+        // empty system: block the ROM actions, let BACK / START... work
+        return cmd == CMD_ENTER || cmd == CMD_ROM_SETTINGS || cmd == CMD_TOGGLE_FAVORITE;
+    int items = theme.getIntValue(Configuration::ITEMS);
+    bool onFolder = folderEntries[folderIndex].isFolder;
+
+    switch (cmd) {
+        case CMD_UP:        folderIndex = (folderIndex + n - 1) % n; break;
+        case CMD_DOWN:      folderIndex = (folderIndex + 1) % n; break;
+        case CMD_PREV_PAGE: folderIndex = std::max(0, folderIndex - items); break;
+        case CMD_NEXT_PAGE: folderIndex = (folderIndex + items) % n; break;
+        case CMD_ENTER:
+            if (!onFolder)
+                return false; // launch the ROM
+            currentFolder = currentFolder.empty() ? folderEntries[folderIndex].name
+                                                  : currentFolder + "/" + folderEntries[folderIndex].name;
+            folderIndex = 0;
+            buildFolderEntries();
+            break;
+        case CMD_BACK: {
+            if (currentFolder.empty())
+                return false; // leave the ROM list
+            // parent folder, select the folder we come from
+            std::string from;
+            size_t pos = currentFolder.rfind('/');
+            if (pos == std::string::npos) {
+                from = currentFolder;
+                currentFolder.clear();
+            } else {
+                from = currentFolder.substr(pos + 1);
+                currentFolder = currentFolder.substr(0, pos);
+            }
+            folderIndex = 0;
+            buildFolderEntries();
+            for (int i = 0; i < (int)folderEntries.size(); i++)
+                if (folderEntries[i].isFolder && folderEntries[i].name == from) {
+                    folderIndex = i;
+                    break;
+                }
+            break;
+        }
+        case CMD_ROM_SETTINGS:
+        case CMD_TOGGLE_FAVORITE:
+            return onFolder; // ROM only actions: ignored on a folder
+        default:
+            return false;
+    }
+    if (!folderEntries.empty() && !folderEntries[folderIndex].isFolder)
+        state.currentRomIndex = folderEntries[folderIndex].romIndex;
+    if (cmd == CMD_ENTER || cmd == CMD_BACK)
+        renderComponent.resetValues(); // folder changed: reset title scroll and thumbnail
+    return true;
 }
 
 /////////////////
@@ -1042,10 +1220,13 @@ void Application::launchRom(const std::string& systemName, const std::string& ro
     std::cout << "Executing: " << command << std::endl;
 #ifndef _WIN32
     setenv("SDL_NOMOUSE", "1", 1);
-    // Scaling mode of this ROM (fullscreen | core | integer | fullheight), read by the launchers
-    std::string scaling = cfg.getOrDefault(RomSettings::getScalingKey(systemName, romName),
-                                           RomSettings::scalingModes().front().first);
-    setenv("SIMPLERMENU_SCALING", scaling.c_str(), 1);
+    // Per ROM options read by the launchers:
+    //   SIMPLERMENU_SCALING = fullscreen | core | integer | fullheight
+    //   SIMPLERMENU_FILTER  = bicubic | bilinear | nearest | software_nearest | catmull | sharp_bilinear | lanczos
+    for (const RomSettings::ListOption* opt : RomSettings::listOptions()) {
+        std::string value = RomSettings::getOptionValue(cfg, *opt, systemName, romName);
+        setenv(opt->envName.c_str(), value.c_str(), 1);
+    }
 
     pid_t pid = fork();
     if (pid == 0) {
@@ -1088,15 +1269,19 @@ void Application::settingsChanged(const std::string& key, const std::string& val
         isButtonHeld = false; // avoid key repeat of ENTER
         return; // drawn by drawCurrentState(), nothing to save in ini
     }
+    else if(key == Configuration::FOLDER_VIEW)
+    {
+        folderSystemIndex = -1; // rebuild, open the folder of the selected ROM
+    }
     else if(key == Configuration::AUTORUN)
     {
         // Changed from the ROM settings or the SETTINGS window: keep both in sync.
         // AUTORUN.path / AUTORUN.system are already set in cfg, the ini is saved below.
         appSettings.setValue(Configuration::AUTORUN, value);
     }
-    else if(key.rfind(Configuration::SCALING_PREFIX, 0) == 0)
+    else if(key.rfind(Configuration::SCALING_PREFIX, 0) == 0 || key.rfind(Configuration::FILTER_PREFIX, 0) == 0)
     {
-        // per ROM scaling, nothing special: saved in ini below
+        // per ROM scaling / filter, nothing special: saved in ini below
     }
     else if(key == Configuration::BRIGHTNESS)
     {            
