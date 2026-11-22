@@ -266,7 +266,28 @@ void Application::handleCommand(ControlMap cmd) {
                     break;
                     case SectionActionType::ROMLIST:
                     {
-                        populateMenu(menu);
+                        //virtual systems favorites and history
+                        menu = Menu();
+                        if(act.param == "Favorites")
+                        {
+                            System favSystem("Favorites");
+                            for (const auto& f : favManager.getFavorites()) {
+                                favSystem.addRom(Rom(f.rom, f.path, f.system));
+                            }
+                            if (!favManager.getFavorites().empty())
+                                menu.addSystem(favSystem);
+                            
+                        }
+                        else if(act.param == "History")
+                        {
+                            System histSystem("History");
+                            for (const auto& h : favManager.getHistory()) {
+                                histSystem.addRom(Rom(h.rom, h.path, h.system));
+                            }
+                            if (!favManager.getHistory().empty())
+                                menu.addSystem(histSystem);
+                        }
+                        
                         int iSystemIndex = menu.getSystemIndexByName(act.param);
                         if(iSystemIndex == -1) break;
                         state.currentMenuLevel = MenuLevel::MENU_ROM;
@@ -809,6 +830,11 @@ void Application::settingsChanged(const std::string& key, const std::string& val
             exit(0);
         }
     }
+    else if(isApplicationStarted && key == Configuration::HELP)
+    {
+        renderComponent.drawHelp();
+        return;
+    }
     else if(key == Configuration::BRIGHTNESS)
     {            
         int maxBrightness = 0;
@@ -971,21 +997,7 @@ std::vector<CachedMenuItem> Application::populateCache() {
 void Application::populateMenu(Menu& menu) 
 {
     menu = Menu();
-    //virtual systems favorites and history
-    System favSystem("Favorites");
-    for (const auto& f : favManager.getFavorites()) {
-        favSystem.addRom(Rom(f.rom, f.path, f.system));
-    }
-    if (!favManager.getFavorites().empty())
-        menu.addSystem(favSystem);
-
-    System histSystem("History");
-    for (const auto& h : favManager.getHistory()) {
-        histSystem.addRom(Rom(h.rom, h.path, h.system));
-    }
-    if (!favManager.getHistory().empty())
-        menu.addSystem(histSystem);
-
+    
     // Loop through the cached items and populate the Menu structure
     for (const auto& cachedItem : cache.menuCacheLoad(cfg.get(Configuration::HOME_PATH) + "/" + cfg.get(Configuration::GLOBAL_CACHE))) {
         // cachedItem should have members: system, filename, path.

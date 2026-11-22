@@ -35,7 +35,11 @@ AppSettings::AppSettings(Configuration& cfg, I18n& i18n,
         Configuration::THEME,
         Configuration::BRIGHTNESS,
         Configuration::LANGUAGE,
+        Configuration::THUMBNAIL_TYPE,
+        Configuration::AUTORUN,
         Configuration::UPDATE_CACHES, 
+        Configuration::HELP,
+        Configuration::ADVANCED,
         Configuration::QUIT
 #endif
     };

@@ -38,15 +38,6 @@
     "AMIGA CD": {
         "enabled": true,
         "category": "computer",
-        "selectedExec": "puae_libretro",
-        "execs": [
-            "puae_libretro",
-            "puae2021_libretro",
-            "uae4arm_libretro"
-        ],
-        "romDirs": [
-            "AMIGACD"
-        ],
         "romExts": [
             ".adf",
             ".adz",
@@ -69,7 +60,16 @@
             ".m3u",
             ".zip",
             ".7z"
-        ]
+        ],
+        "execs": [
+            "puae_libretro",
+            "puae2021_libretro",
+            "uae4arm_libretro"
+        ],
+        "romDirs": [
+            "AMIGACD"
+        ],
+        "selectedExec": "puae_libretro"
     },
     "AMSTRAD CPC": {
         "enabled": true,

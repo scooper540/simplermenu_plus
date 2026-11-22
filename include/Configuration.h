@@ -75,6 +75,10 @@ public:
     static const std::string CORE_SETTINGS;
     static const std::string RESTART;
     static const std::string QUIT;
+    static const std::string AUTORUN;
+    static const std::string HELP;
+    static const std::string ADVANCED;
+
 
     // CONFIG . GAME section
     static const std::string ROM_OVERCLOCK;

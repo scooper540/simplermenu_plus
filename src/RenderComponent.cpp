@@ -517,16 +517,17 @@ void RenderComponent::drawRomList(const std::string& systemName, const std::vect
                 }
             }
         }
-        // Display pagination page number / total_pages at the bottom
-        if(total_pages > 1)
-        {
-            std::string pageInfo = std::to_string(currentPage + 1) + " / " + std::to_string(total_pages);
-            int x = theme.getIntValue(Configuration::TEXT2_X);
-            int y = theme.getIntValue(Configuration::TEXT2_Y);
-
-            renderText(pageInfo, x, y, {255, 255, 255}, theme.getIntValue(Configuration::TEXT2_ALIGNMENT));
-        }
         startY += stepY;
+    }
+
+    // Display pagination page number / total_pages at the bottom
+    if(total_pages > 1)
+    {
+        std::string pageInfo = std::to_string(currentPage + 1) + " / " + std::to_string(total_pages);
+        int x = theme.getIntValue(Configuration::TEXT2_X);
+        int y = theme.getIntValue(Configuration::TEXT2_Y);
+
+        renderText(pageInfo, x, y, {255, 255, 255}, theme.getIntValue(Configuration::TEXT2_ALIGNMENT));
     }
 
     // Load Thumbnail
@@ -541,7 +542,8 @@ void RenderComponent::drawRomList(const std::string& systemName, const std::vect
         Uint16 w = theme.getIntValue(Configuration::ART_MAX_W); 
         Uint16 h = theme.getIntValue(Configuration::ART_MAX_H); 
         SDL_Rect destRect = {x, y, w, h};
-        SDL_BlitSurface(thumbnail, nullptr, screen, &destRect);
+        SDL_Rect srcRect = {0, 0, w, h};
+        SDL_BlitSurface(thumbnail, &srcRect, screen, &destRect);
     }
 
     if(fav.isFavorite(romData[currentRomIndex].second))
@@ -724,6 +726,12 @@ void RenderComponent::drawMessage(const std::string& msg)
         offsetY += lineHeight;
     }
 }
+void RenderComponent::drawHelp()
+{
+    clearScreen();
+
+    setBackground(cfg.getThemePath() + "help.png");
+}
 void RenderComponent::loadThumbnail(const std::string& romPath) 
 {
     boost::filesystem::path path(romPath);
@@ -780,9 +788,9 @@ void RenderComponent::loadThumbnail(const std::string& romPath)
     }
     int thumbnailWidth = theme.getIntValue(Configuration::ART_MAX_W);
     int thumbnailHeight = theme.getIntValue(Configuration::ART_MAX_H);
-
+    bool bScaleNeeded = cfg.get(Configuration::THUMBNAIL_TYPE) == "scaled";
     // Check if the thumbnail needs to be resized
-    if (tmpThumbnail->w != thumbnailWidth || tmpThumbnail->h != thumbnailHeight) 
+    if (bScaleNeeded) 
     {
         SDL_Surface* formatted = SDL_DisplayFormat(tmpThumbnail);
         SDL_FreeSurface(tmpThumbnail);

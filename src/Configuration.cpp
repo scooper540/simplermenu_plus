@@ -52,6 +52,9 @@ const std::string Configuration::UPDATE_CACHES = std::string("APPLICATION.update
 const std::string Configuration::CORE_SETTINGS = std::string("APPLICATION.coreSettings");
 const std::string Configuration::RESTART = std::string("APPLICATION.restart");
 const std::string Configuration::QUIT = std::string("APPLICATION.quit");
+const std::string Configuration::AUTORUN = std::string("APPLICATION.autorun");
+const std::string Configuration::HELP = std::string("APPLICATION.help");
+const std::string Configuration::ADVANCED = std::string("APPLICATION.advanced");
 
 // CONFIG . SYSTEM section
 const std::string Configuration::CORE_SELECTION = std::string("SYSTEM.coreSelection");

@@ -403,6 +403,7 @@ public:
     void printBattery();
     void loadAliases();
     void drawMessage(const std::string& msg);
+    void drawHelp();
     std::string getAlias(const std::string& title);
     void drawSystemGrid(std::vector<System> listSystems, int selected, int numRoms);
     void drawSectionGrid(std::vector<SectionItem> listSections, int selected);
