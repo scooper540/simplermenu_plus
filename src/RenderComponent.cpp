@@ -24,6 +24,7 @@ RenderComponent::RenderComponent(Configuration& cfg, Theme& theme, FavoritesMana
 }
 
 RenderComponent::~RenderComponent() {
+    freeFullScreenImage();
     if(background) {
         SDL_FreeSurface(background);
     }
@@ -728,10 +729,120 @@ void RenderComponent::drawMessage(const std::string& msg)
 }
 void RenderComponent::drawHelp()
 {
-    clearScreen();
-
-    setBackground(cfg.getThemePath() + "help.png");
+    drawFullScreenImage(cfg.getThemePath() + "help.png");
 }
+
+// Draw an image stretched to the whole screen.
+// The surface is cached: the file is only loaded again when the path changes.
+// Returns false if the image cannot be loaded (a black screen is drawn instead).
+bool RenderComponent::drawFullScreenImage(const std::string& imagePath)
+{
+    if (!fullScreenImage || imagePath != lastFullScreenImagePath)
+    {
+        freeFullScreenImage();
+        lastFullScreenImagePath = imagePath;
+
+        SDL_Surface* loadedSurface = IMG_Load(imagePath.c_str());
+        if (!loadedSurface)
+        {
+            std::cerr << "Failed to load fullscreen image " << imagePath
+                      << ": " << IMG_GetError() << std::endl;
+        }
+        else
+        {
+            // resizeImg frees loadedSurface and returns a display-formatted surface
+            fullScreenImage = resizeImg(loadedSurface, screen->w, screen->h);
+        }
+    }
+
+    clearScreen();
+    if (!fullScreenImage)
+        return false;
+
+    SDL_BlitSurface(fullScreenImage, nullptr, screen, nullptr);
+    return true;
+}
+
+// On screen keyboard used by the ROM search
+//  - title : window title
+//  - query : text typed so far
+//  - keys  : rows of keys (rows can have a different number of keys)
+//  - info  : text displayed on the right of the query (number of results)
+//  - hint  : controls help displayed at the bottom
+void RenderComponent::drawSearchKeyboard(const std::string& title, const std::string& query,
+                                         const std::vector<std::vector<std::string>>& keys, int selRow, int selCol,
+                                         const std::string& info, const std::string& hint)
+{
+    std::string backgroundPath = cfg.getThemePath() + theme.getValue(Configuration::SETTINGS_BACKGROUND);
+    std::string fontPath = cfg.getThemePath() + theme.getValue(Configuration::SETTINGS_FONT);
+    if (settingsFont == nullptr)
+        settingsFont = TTF_OpenFont(fontPath.c_str(), theme.getIntValue(Configuration::SETTINGS_ITEM_FONT_SIZE));
+    if (titleFont == nullptr)
+        titleFont = TTF_OpenFont(fontPath.c_str(), theme.getIntValue(Configuration::SETTINGS_TITLE_FONT_SIZE));
+    if (background == nullptr || lastLoadedBackground != backgroundPath)
+        setBackground(backgroundPath);
+
+    if (background)
+        SDL_BlitSurface(background, NULL, screen, NULL);
+    else
+        clearScreen();
+
+    renderText(title, titleFont,
+               theme.getIntValue(Configuration::SETTINGS_TITLE_X), theme.getIntValue(Configuration::SETTINGS_TITLE_Y),
+               theme.getColor(Configuration::SETTINGS_TITLE_COLOR), theme.getIntValue(Configuration::SETTINGS_TITLE_ALIGNMENT));
+
+    const SDL_Color white = {255, 255, 255};
+    const SDL_Color black = {0, 0, 0};
+    const SDL_Color selColor = theme.getColor(Configuration::SEL_ITEM_FONT_COLOR);
+    const Uint32 keyFill = SDL_MapRGB(screen->format, 45, 45, 45);
+    const Uint32 boxFill = SDL_MapRGB(screen->format, 20, 20, 20);
+    const Uint32 selFill = SDL_MapRGB(screen->format, selColor.r, selColor.g, selColor.b);
+
+    int W = screen->w;
+    int H = screen->h;
+    int margin = W / 10;
+
+    // Query box
+    int boxY = H * 22 / 100;
+    int boxH = H / 10;
+    SDL_Rect box = {(Sint16)margin, (Sint16)boxY, (Uint16)(W - 2 * margin), (Uint16)boxH};
+    SDL_FillRect(screen, &box, boxFill);
+    renderText(query + "_", settingsFont, margin + 10, boxY + boxH / 2, white, 0);
+    renderText(info, settingsFont, W - margin - 10, boxY + boxH / 2, selColor, 2);
+
+    // Keys
+    int kTop = H * 36 / 100;
+    int kBottom = H * 88 / 100;
+    int nbRows = keys.size();
+    if (nbRows == 0) return;
+    int rowH = (kBottom - kTop) / nbRows;
+    for (int r = 0; r < nbRows; r++) {
+        int n = keys[r].size();
+        if (n == 0) continue;
+        int keyW = (W - 2 * margin) / n;
+        for (int c = 0; c < n; c++) {
+            bool sel = (r == selRow && c == selCol);
+            SDL_Rect k = {(Sint16)(margin + c * keyW + 2), (Sint16)(kTop + r * rowH + 2),
+                          (Uint16)(keyW - 4), (Uint16)(rowH - 4)};
+            SDL_FillRect(screen, &k, sel ? selFill : keyFill);
+            renderText(keys[r][c], settingsFont, k.x + k.w / 2, k.y + k.h / 2, sel ? black : white, 1);
+        }
+    }
+
+    // Controls help
+    renderText(hint, settingsFont, W / 2, H * 94 / 100, white, 1);
+}
+
+void RenderComponent::freeFullScreenImage()
+{
+    if (fullScreenImage)
+    {
+        SDL_FreeSurface(fullScreenImage);
+        fullScreenImage = nullptr;
+    }
+    lastFullScreenImagePath.clear();
+}
+
 void RenderComponent::loadThumbnail(const std::string& romPath) 
 {
     boost::filesystem::path path(romPath);

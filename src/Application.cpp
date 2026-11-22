@@ -177,6 +177,14 @@ Application::Application(const std::string& szBasePath, const std::string& szSta
 }
 
 void Application::drawCurrentState() {
+    if (isHelpDisplayed) {
+        renderComponent.drawHelp();
+        return;
+    }
+    if (state.currentMenuLevel == SEARCH_KEYBOARD) {
+        drawSearchKeyboard();
+        return;
+    }
     std::stringstream ss;
     switch (state.currentMenuLevel) {
         case MENU_SECTION:
@@ -233,10 +241,10 @@ void Application::drawCurrentState() {
         case ROM_SETTINGS:
         {
             std::vector<Settings::I18nSetting> romData;
-            Settings::I18nSetting setting;
-            setting.title = i18n.get("coreOverride");
-            setting.value = romSettings.getDefaultCore(cache); //get selected core for this rom
-            romData.push_back(setting);
+            // Order must match RomSettings::RomSettingLine
+            romData.push_back({i18n.get("coreOverride"), romSettings.getDefaultCore(cache)}); //get selected core for this rom
+            romData.push_back({i18n.get("autorun"), romSettings.isAutorun() ? "ON" : "OFF"});
+            romData.push_back({i18n.get("scaling"), romSettings.getScalingLabel()});
             renderComponent.drawSettingsMenu(i18n.get("romSettings"), romData, currentRomSettingsIndex);
             break;
         }
@@ -254,6 +262,34 @@ void Application::drawCurrentState() {
 }
 
 void Application::handleCommand(ControlMap cmd) {
+    // While the help image is displayed, only START (CMD_SYS_SETTINGS) closes it
+    if (isHelpDisplayed) {
+        if (cmd == CMD_SYS_SETTINGS) {
+            isHelpDisplayed = false;
+            isButtonHeld = false; // avoid key repeat right after closing
+            renderComponent.freeFullScreenImage();
+        }
+        return;
+    }
+    if (state.currentMenuLevel == SEARCH_KEYBOARD) {
+        handleSearchKeyboard(cmd);
+        return;
+    }
+    if (cmd == CMD_SEARCH) {
+        if (state.currentMenuLevel == MENU_SECTION || state.currentMenuLevel == MENU_SYSTEM) {
+            openSearch(true);   // all systems
+            return;
+        }
+        if (state.currentMenuLevel == MENU_ROM) {
+            openSearch(false);  // current system only (or refine the current search)
+            return;
+        }
+    }
+    // Leaving the search results: restore the menu as it was before the search
+    if (inSearchResults && state.currentMenuLevel == MENU_ROM && cmd == CMD_BACK) {
+        closeSearch();
+        return;
+    }
     switch (state.currentMenuLevel) {
         case MenuLevel::MENU_SECTION:
         {
@@ -484,6 +520,12 @@ void Application::handleCommand(ControlMap cmd) {
             } else if (cmd == CMD_NEXT_PAGE) { // DOWN
                 const System& system = menu.getSystems()[state.currentSystemIndex];
                 state.currentRomIndex = (state.currentRomIndex + theme.getIntValue(Configuration::ITEMS)) % system.getRoms().size();
+            } else if (cmd == CMD_ENTER && inSearchResults) {
+                // Launch from the search results: save the position from before the search,
+                // so we come back there when leaving the game
+                Rom rom = menu.getSystems()[state.currentSystemIndex].getRoms()[state.currentRomIndex];
+                state = savedState;
+                launchRom(rom.getOriginalSystem(), rom.getTitle(), rom.getPath());
             } else if (cmd == CMD_ENTER) { // ENTER
                 std::cout << "execute rom" << std::endl;
                 launchRom();
@@ -497,6 +539,10 @@ void Application::handleCommand(ControlMap cmd) {
                 romSettings.currentSystem = rom.getOriginalSystem().empty() ? menu.getSystems()[state.currentSystemIndex].getTitle() : rom.getOriginalSystem();
                 romSettings.applyCurrentKey();
                 romSettings.getCores(romSettings.currentSystem, cache);
+            } else if (cmd == CMD_TOGGLE_FAVORITE && inSearchResults) {
+                // keep the results list, don't rebuild the menu
+                const Rom& rom = menu.getSystems()[state.currentSystemIndex].getRoms()[state.currentRomIndex];
+                favManager.toggleFavorite(rom.getOriginalSystem(), rom.getTitle(), rom.getPath());
             } else if (cmd == CMD_TOGGLE_FAVORITE) {
                 int currentRomIndex = state.currentRomIndex;
                 const Rom& rom = menu.getSystems()[state.currentSystemIndex].getRoms()[state.currentRomIndex];
@@ -512,7 +558,8 @@ void Application::handleCommand(ControlMap cmd) {
 
             // Save state after navigating, but not when entering the ROM settings
             // When launching a rom we should never get back here in any case
-            if (cmd != CMD_ROM_SETTINGS) {
+            // Never save the search results position: it doesn't exist after a restart
+            if (cmd != CMD_ROM_SETTINGS && !inSearchResults) {
                 cfg.saveState(state);
             }
 
@@ -572,9 +619,9 @@ void Application::handleCommand(ControlMap cmd) {
                 renderComponent.resetValues();
             } else if (cmd == CMD_UP) { // UP
                 if (currentRomSettingsIndex > 0) currentRomSettingsIndex--;
-                else currentRomSettingsIndex = romSettings.getEnabledKeys().size() - 1;
+                else currentRomSettingsIndex = RomSettings::LINE_COUNT - 1;
             } else if (cmd == CMD_DOWN) { // DOWN
-                currentRomSettingsIndex = (currentRomSettingsIndex + 1) % (romSettings.getEnabledKeys().size() );
+                currentRomSettingsIndex = (currentRomSettingsIndex + 1) % RomSettings::LINE_COUNT;
             } 
             break;
     }
@@ -624,19 +671,20 @@ void Application::handleCommand(ControlMap cmd) {
     }
 
     if(state.currentMenuLevel == ROM_SETTINGS) {
-        if (cmd == CMD_UP) {
-            romSettings.navigateUp();
-        } else if (cmd == CMD_DOWN) {
-            romSettings.navigateDown();
-        } else if (cmd == CMD_LEFT) {
-            romSettings.navigateLeft();
-        } else if (cmd == CMD_RIGHT) {
-            romSettings.navigateRight();
-        }// } else if (cmd == CMD_ENTER) {
-        //     romSettings.navigateEnter();
-        // }
-         std::string currentKey = romSettings.getCurrentKey();
-        std::string currentValue = romSettings.getCurrentValue();
+        bool left  = (cmd == CMD_LEFT);
+        bool right = (cmd == CMD_RIGHT);
+        switch (currentRomSettingsIndex) {
+            case RomSettings::LINE_CORE:
+                if (left)  romSettings.navigateLeft();
+                if (right) romSettings.navigateRight();
+                break;
+            case RomSettings::LINE_AUTORUN:
+                if (left || right || cmd == CMD_ENTER) romSettings.toggleAutorun();
+                break;
+            case RomSettings::LINE_SCALING:
+                if (left || right) romSettings.updateScaling(right);
+                break;
+        }
 
     }
     if(state.currentMenuLevel == FILTER_SYSTEM_SETTINGS) {
@@ -658,6 +706,7 @@ bool Application::isInteger(const std::string &s) {
 
 void Application::run() {
     isApplicationStarted = true;
+    checkAutorun();
     bool isRunning = true;
     SDL_Event event;
 
@@ -760,17 +809,216 @@ void Application::print_list() {
     }
 }
 
+/////////////////
+// ROM search
+
+std::string Application::tr(const std::string& key, const std::string& fallback) {
+    try {
+        return i18n.get(key);
+    } catch (...) {
+        return fallback;
+    }
+}
+
+const std::vector<std::vector<std::string>>& Application::searchKeyboard() {
+    static const std::vector<std::vector<std::string>> keys = {
+        {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"},
+        {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"},
+        {"K", "L", "M", "N", "O", "P", "Q", "R", "S", "T"},
+        {"U", "V", "W", "X", "Y", "Z", "-", "'", ":", "."},
+        {"SPACE", "DEL", "OK"}
+    };
+    return keys;
+}
+
+void Application::openSearch(bool global) {
+    if (!inSearchResults) {
+        // New search: remember where we are, and collect the ROMs to search in
+        savedMenu = menu;
+        savedState = state;
+        searchQuery.clear();
+        searchSource.clear();
+        if (global) {
+            searchScope.clear();
+            for (const auto& item : cache.menuCacheLoad(cfg.get(Configuration::HOME_PATH) + "/" + cfg.get(Configuration::GLOBAL_CACHE)))
+                searchSource.push_back(Rom(item.rom, item.path, item.system));
+        } else {
+            if (state.currentSystemIndex < 0 || state.currentSystemIndex >= (int)menu.getSystems().size())
+                return;
+            const System& system = menu.getSystems()[state.currentSystemIndex];
+            searchScope = system.getTitle();
+            for (const Rom& rom : system.getRoms())
+                searchSource.push_back(Rom(rom.getTitle(), rom.getPath(),
+                    rom.getOriginalSystem().empty() ? system.getTitle() : rom.getOriginalSystem()));
+        }
+        searchRow = 1; // start on the letters
+        searchCol = 0;
+    }
+    // else: refine the current search, same scope and query
+    state.currentMenuLevel = SEARCH_KEYBOARD;
+    isButtonHeld = false;
+    updateSearchResults();
+    renderComponent.resetValues();
+}
+
+void Application::updateSearchResults() {
+    // Case insensitive, every word typed must be found in the ROM title or its alias
+    std::vector<std::string> words;
+    std::string lowerQuery = boost::algorithm::to_lower_copy(searchQuery);
+    boost::algorithm::split(words, lowerQuery, boost::algorithm::is_space(), boost::algorithm::token_compress_on);
+    words.erase(std::remove(words.begin(), words.end(), std::string()), words.end());
+
+    searchResults.clear();
+    if (words.empty())
+        return;
+    for (const Rom& rom : searchSource) {
+        std::string text = boost::algorithm::to_lower_copy(rom.getTitle() + " " + renderComponent.getAlias(rom.getTitle()));
+        bool match = true;
+        for (const auto& w : words) {
+            if (text.find(w) == std::string::npos) {
+                match = false;
+                break;
+            }
+        }
+        if (match)
+            searchResults.push_back(rom);
+    }
+}
+
+void Application::showSearchResults() {
+    if (searchResults.empty())
+        return; // stay on the keyboard, "0" results is displayed
+    System results(tr("search", "Search") + ": " + searchQuery);
+    for (const Rom& rom : searchResults)
+        results.addRom(rom);
+    menu = Menu();
+    menu.addSystem(results);
+    inSearchResults = true;
+    state.currentSystemIndex = 0;
+    state.currentRomIndex = 0;
+    state.currentMenuLevel = MENU_ROM;
+    isButtonHeld = false;
+    renderComponent.resetValues();
+}
+
+void Application::closeSearch() {
+    menu = savedMenu;
+    state = savedState;
+    inSearchResults = false;
+    searchResults.clear();
+    searchSource.clear();
+    isButtonHeld = false;
+    renderComponent.resetValues();
+}
+
+void Application::handleSearchKeyboard(ControlMap cmd) {
+    const auto& keys = searchKeyboard();
+    int nbRows = keys.size();
+    // keep the same horizontal position when moving between rows of different sizes
+    auto moveRow = [&](int newRow) {
+        int oldN = keys[searchRow].size();
+        int newN = keys[newRow].size();
+        searchCol = ((2 * searchCol + 1) * newN) / (2 * oldN);
+        searchRow = newRow;
+    };
+    bool changed = false;
+
+    switch (cmd) {
+        case CMD_UP:    moveRow((searchRow + nbRows - 1) % nbRows); break;
+        case CMD_DOWN:  moveRow((searchRow + 1) % nbRows); break;
+        case CMD_LEFT:  searchCol = (searchCol + keys[searchRow].size() - 1) % keys[searchRow].size(); break;
+        case CMD_RIGHT: searchCol = (searchCol + 1) % keys[searchRow].size(); break;
+        case CMD_ENTER: {
+            const std::string& key = keys[searchRow][searchCol];
+            if (key == "OK") {
+                showSearchResults();
+            } else if (key == "DEL") {
+                if (!searchQuery.empty()) { searchQuery.pop_back(); changed = true; }
+            } else if (searchQuery.size() < 32) {
+                searchQuery += (key == "SPACE") ? " " : key;
+                changed = true;
+            }
+            break;
+        }
+        case CMD_TOGGLE_FAVORITE: // X: space
+            if (searchQuery.size() < 32 && !searchQuery.empty() && searchQuery.back() != ' ') {
+                searchQuery += " ";
+                changed = true;
+            }
+            break;
+        case CMD_BACK: // B: delete last char, or leave the search when empty
+            if (!searchQuery.empty()) {
+                searchQuery.pop_back();
+                changed = true;
+            } else if (inSearchResults) {
+                closeSearch();
+            } else {
+                state = savedState;
+                isButtonHeld = false;
+                renderComponent.resetValues();
+            }
+            break;
+        case CMD_SYS_SETTINGS: // START: validate
+            showSearchResults();
+            break;
+        case CMD_SEARCH: // Y: back to the results if any, else leave
+            if (inSearchResults) {
+                state.currentMenuLevel = MENU_ROM;
+            } else {
+                state = savedState;
+            }
+            isButtonHeld = false;
+            renderComponent.resetValues();
+            break;
+        default:
+            break;
+    }
+    if (changed)
+        updateSearchResults();
+}
+
+void Application::drawSearchKeyboard() {
+    std::string title = tr("search", "Search") + ": " +
+        (searchScope.empty() ? tr("searchAll", "All systems") : searchScope);
+    std::string info;
+    if (!searchQuery.empty())
+        info = std::to_string(searchResults.size()) + " " + tr("searchResults", "results");
+    std::string hint = tr("searchHint", "A: Type  B: Delete  X: Space  START: Search");
+    renderComponent.drawSearchKeyboard(title, searchQuery, searchKeyboard(), searchRow, searchCol, info, hint);
+}
+
 void Application::launchRom() {
+    const Rom& currentRom = menu.getSystems()[state.currentSystemIndex].getRoms()[state.currentRomIndex];
+    std::string systemName = currentRom.getOriginalSystem().empty() ? menu.getSystems()[state.currentSystemIndex].getTitle() : currentRom.getOriginalSystem();
+    launchRom(systemName, currentRom.getTitle(), currentRom.getPath());
+}
 
+// Launch the autorun ROM once per boot.
+// A marker file in /tmp (cleared at each boot) prevents launching it again when
+// the menu restarts after leaving the game, or after a restart of the menu.
+void Application::checkAutorun() {
+    const char* marker = "/tmp/simplermenu_autorun.done";
+    if (boost::filesystem::exists(marker))
+        return;
+    std::ofstream(marker) << "1";
 
+    std::string romName    = cfg.getOrDefault(Configuration::AUTORUN, "OFF");
+    std::string romPath    = cfg.getOrDefault(Configuration::AUTORUN_PATH, "");
+    std::string systemName = cfg.getOrDefault(Configuration::AUTORUN_SYSTEM, "");
+    if (romName == "OFF" || romPath.empty())
+        return;
+    if (!boost::filesystem::exists(romPath)) {
+        std::cerr << "Autorun ROM not found: " << romPath << std::endl;
+        return;
+    }
+    std::cout << "Autorun: " << romPath << std::endl;
+    launchRom(systemName, romName, romPath);
+}
+
+void Application::launchRom(const std::string& systemName, const std::string& romName, const std::string& romPath) {
     // Save application state first and mark it as a launcher callback
     state.launcherCallback = true;
     cfg.saveState(state);
-
-    const Rom& currentRom = menu.getSystems()[state.currentSystemIndex].getRoms()[state.currentRomIndex];
-    std::string romName = currentRom.getTitle();
-    std::string romPath = currentRom.getPath();
-    std::string systemName = currentRom.getOriginalSystem().empty() ? menu.getSystems()[state.currentSystemIndex].getTitle() : currentRom.getOriginalSystem();
 
     //add to history
     favManager.addHistory(systemName, romName, romPath);
@@ -794,6 +1042,10 @@ void Application::launchRom() {
     std::cout << "Executing: " << command << std::endl;
 #ifndef _WIN32
     setenv("SDL_NOMOUSE", "1", 1);
+    // Scaling mode of this ROM (fullscreen | core | integer | fullheight), read by the launchers
+    std::string scaling = cfg.getOrDefault(RomSettings::getScalingKey(systemName, romName),
+                                           RomSettings::scalingModes().front().first);
+    setenv("SIMPLERMENU_SCALING", scaling.c_str(), 1);
 
     pid_t pid = fork();
     if (pid == 0) {
@@ -832,8 +1084,19 @@ void Application::settingsChanged(const std::string& key, const std::string& val
     }
     else if(isApplicationStarted && key == Configuration::HELP)
     {
-        renderComponent.drawHelp();
-        return;
+        isHelpDisplayed = true;
+        isButtonHeld = false; // avoid key repeat of ENTER
+        return; // drawn by drawCurrentState(), nothing to save in ini
+    }
+    else if(key == Configuration::AUTORUN)
+    {
+        // Changed from the ROM settings or the SETTINGS window: keep both in sync.
+        // AUTORUN.path / AUTORUN.system are already set in cfg, the ini is saved below.
+        appSettings.setValue(Configuration::AUTORUN, value);
+    }
+    else if(key.rfind(Configuration::SCALING_PREFIX, 0) == 0)
+    {
+        // per ROM scaling, nothing special: saved in ini below
     }
     else if(key == Configuration::BRIGHTNESS)
     {            

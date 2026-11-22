@@ -84,6 +84,8 @@ public:
     std::string getCurrentKey();
     std::string getCurrentValue();
     std::vector<std::string> getEnabledKeys();
+    // Force the value of a setting (used to sync a setting changed from another window)
+    void setValue(const std::string& key, const std::string& value) { settingsMap[key].value = value; }
     /**
      * ISettingsSubject methods
     */
@@ -112,8 +114,12 @@ public:
     void navigateLeft() override {
         std::cout << "navigate Left" << std::endl;
         if (settingsMap[currentKey].enabled) {
-            if(currentKey == Configuration::UPDATE_CACHES || currentKey == Configuration::QUIT)
+            if(currentKey == Configuration::UPDATE_CACHES || currentKey == Configuration::QUIT || currentKey == Configuration::HELP)
                 return;// do not trigger in case of quit or update cache
+            if (currentKey == Configuration::AUTORUN) {
+                disableAutorun(); // autorun can only be disabled here, it is enabled from the ROM settings
+                return;
+            }
             if (currentKey == Configuration::BRIGHTNESS) {
                 updateBrightness(false);
             
@@ -155,8 +161,12 @@ public:
     void navigateRight() override {
         std::cout << "navigate Right" << std::endl;
         if (settingsMap[currentKey].enabled) {
-            if(currentKey == Configuration::UPDATE_CACHES || currentKey == Configuration::QUIT)
+            if(currentKey == Configuration::UPDATE_CACHES || currentKey == Configuration::QUIT || currentKey == Configuration::HELP)
                 return;// do not trigger in case of quit or update cache
+            if (currentKey == Configuration::AUTORUN) {
+                disableAutorun(); // autorun can only be disabled here, it is enabled from the ROM settings
+                return;
+            }
             if (currentKey == Configuration::BRIGHTNESS) {
                 updateBrightness(true);
 
@@ -212,6 +222,12 @@ public:
             else if (currentKey == Configuration::UPDATE_CACHES) {
                 updateCache();
             }
+            else if (currentKey == Configuration::HELP) {
+                showHelp();
+            }
+            else if (currentKey == Configuration::AUTORUN) {
+                disableAutorun();
+            }
         }
     }
 
@@ -226,6 +242,8 @@ public:
     void restartApplication();
     void quitApplication();
     void updateCache();
+    void showHelp();
+    void disableAutorun();
     void updateWifi();
     void updateRotation();
 
@@ -357,6 +375,21 @@ public:
         std::replace(rom.begin(), rom.end(), '.', '_');
         return "ROM." + system + "-" + rom;
     }
+    // Index of each line displayed in the ROM settings window
+    enum RomSettingLine { LINE_CORE = 0, LINE_AUTORUN, LINE_SCALING, LINE_COUNT };
+
+    // Scaling modes: id stored in config.ini / passed to the launcher, and displayed label
+    static const std::vector<std::pair<std::string, std::string>>& scalingModes();
+    static std::string getScalingKey(const std::string& system, const std::string& rom) {
+        // same suffix as the ROM key: SCALING.<system>-<rom>
+        return Configuration::SCALING_PREFIX + getKey(system, rom).substr(4);
+    }
+    bool isAutorun();
+    void toggleAutorun();
+    std::string getScaling();       // scaling id of the current ROM
+    std::string getScalingLabel();  // displayed label of the current ROM scaling
+    void updateScaling(bool increase);
+
     void updateRomOverclock(bool increase);
     void updateAutoStart(bool increase);
     void updateCoreOverride(bool increase);

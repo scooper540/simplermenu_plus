@@ -77,6 +77,27 @@ private:
 
     bool isButtonHeld;
     bool isApplicationStarted;
+    bool isHelpDisplayed = false; // fullscreen help image shown, closed with START
+
+    // ROM search (button Y): global from sections/systems, per system from a ROM list
+    bool inSearchResults = false;          // menu currently holds the search results
+    std::string searchScope;               // system searched, empty = all systems
+    std::string searchQuery;
+    int searchRow = 0;                     // selected key on the keyboard
+    int searchCol = 0;
+    std::vector<Rom> searchSource;         // ROMs searched in
+    std::vector<Rom> searchResults;        // ROMs matching searchQuery (updated live)
+    Menu savedMenu;                        // menu and state before the search, restored on exit
+    State savedState;
+
+    static const std::vector<std::vector<std::string>>& searchKeyboard();
+    void openSearch(bool global);
+    void handleSearchKeyboard(ControlMap cmd);
+    void updateSearchResults();
+    void showSearchResults();
+    void closeSearch();
+    void drawSearchKeyboard();
+    std::string tr(const std::string& key, const std::string& fallback);
     SDL_Event lastHeldEvent;
     unsigned int repeatStartTime;
     unsigned int repeatInterval;
@@ -103,6 +124,8 @@ public:
     void print_list();
     
     void launchRom();
+    void launchRom(const std::string& systemName, const std::string& romName, const std::string& romPath);
+    void checkAutorun();
 
     bool isInteger(const std::string &s);
 

@@ -75,7 +75,10 @@ public:
     static const std::string CORE_SETTINGS;
     static const std::string RESTART;
     static const std::string QUIT;
-    static const std::string AUTORUN;
+    static const std::string AUTORUN;        // display name of the autorun ROM or "OFF"
+    static const std::string AUTORUN_PATH;   // AUTORUN.path   : full path of the autorun ROM
+    static const std::string AUTORUN_SYSTEM; // AUTORUN.system : system of the autorun ROM
+    static const std::string SCALING_PREFIX; // SCALING.<system>-<rom> : per ROM scaling mode
     static const std::string HELP;
     static const std::string ADVANCED;
 
@@ -241,6 +244,8 @@ public:
     void set(const std::string& id, const std::string& value);
 
     std::string get(const std::string& id) const;
+    // Same as get() but returns defaultValue instead of throwing when the key is missing
+    std::string getOrDefault(const std::string& id, const std::string& defaultValue) const;
     bool getBool(const std::string& id) const;
     int getInt(const std::string& id) const;
 

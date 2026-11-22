@@ -350,6 +350,77 @@ void AppSettings::updateCache() {
     std::cout << "UPDATE CACHE ..." << std::endl;
     notifySettingsChange(Configuration::UPDATE_CACHES, "UPDATE_CACHE");
 }
+void AppSettings::showHelp() {
+    std::cout << "SHOW HELP ..." << std::endl;
+    notifySettingsChange(Configuration::HELP, "HELP");
+}
+void AppSettings::disableAutorun() {
+    std::cout << "DISABLE AUTORUN" << std::endl;
+    currentValue = "OFF";
+    settingsMap[Configuration::AUTORUN].value = currentValue;
+    cfg.set(Configuration::AUTORUN_PATH, "");
+    cfg.set(Configuration::AUTORUN_SYSTEM, "");
+    notifySettingsChange(Configuration::AUTORUN, currentValue);
+}
+
+const std::vector<std::pair<std::string, std::string>>& RomSettings::scalingModes() {
+    static const std::vector<std::pair<std::string, std::string>> modes = {
+        {"fullscreen", "Full Screen"},
+        {"core",       "Core Output"},
+        {"integer",    "Integer Scale"},
+        {"fullheight", "Scale Full Height"}
+    };
+    return modes;
+}
+
+bool RomSettings::isAutorun() {
+    return cfg.getOrDefault(Configuration::AUTORUN, "OFF") != "OFF"
+        && !currentPath.empty()
+        && cfg.getOrDefault(Configuration::AUTORUN_PATH, "") == currentPath;
+}
+
+void RomSettings::toggleAutorun() {
+    std::string value;
+    if (isAutorun()) {
+        cfg.set(Configuration::AUTORUN_PATH, "");
+        cfg.set(Configuration::AUTORUN_SYSTEM, "");
+        value = "OFF";
+    } else {
+        // only one ROM can be autorun: this replaces any previous one
+        cfg.set(Configuration::AUTORUN_PATH, currentPath);
+        cfg.set(Configuration::AUTORUN_SYSTEM, currentSystem);
+        value = currentRom;
+    }
+    std::cout << "UPDATING AUTORUN: " << value << std::endl;
+    notifySettingsChange(Configuration::AUTORUN, value);
+}
+
+std::string RomSettings::getScaling() {
+    std::string id = cfg.getOrDefault(getScalingKey(currentSystem, currentRom), scalingModes().front().first);
+    for (const auto& mode : scalingModes())
+        if (mode.first == id) return id;
+    return scalingModes().front().first; // unknown value in ini -> default
+}
+
+std::string RomSettings::getScalingLabel() {
+    std::string id = getScaling();
+    for (const auto& mode : scalingModes())
+        if (mode.first == id) return mode.second;
+    return scalingModes().front().second;
+}
+
+void RomSettings::updateScaling(bool increase) {
+    const auto& modes = scalingModes();
+    std::string id = getScaling();
+    int n = modes.size();
+    int idx = 0;
+    for (int i = 0; i < n; i++)
+        if (modes[i].first == id) idx = i;
+    idx = (idx + (increase ? 1 : n - 1)) % n;
+    std::cout << "UPDATING SCALING: " << modes[idx].first << std::endl;
+    notifySettingsChange(getScalingKey(currentSystem, currentRom), modes[idx].first);
+}
+
 void RomSettings::updateRomOverclock(bool increase) {
     updateInt(increase, Configuration::ROM_OVERCLOCK, minValue, maxValue, delta);
 
