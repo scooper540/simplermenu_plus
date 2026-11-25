@@ -270,6 +270,8 @@ public:
     SystemSettings(Configuration& cfg, I18n& i18n, 
                    int minValue, int maxValue, int delta);
     std::string currentSystem;
+    // Index of each line displayed in the system (folder) settings window
+    enum SystemSettingLine { SYS_LINE_CORE = 0, SYS_LINE_SCALING, SYS_LINE_FILTER, SYS_LINE_GOVERNOR, SYS_LINE_COUNT };
     std::vector<Settings::I18nSetting> getSystemSettings();
     void applyCurrentKey() {
         std::replace(currentSystem.begin(), currentSystem.end(), '.', '_');
@@ -386,29 +388,42 @@ public:
         return "ROM." + system + "-" + rom;
     }
     // Index of each line displayed in the ROM settings window
-    enum RomSettingLine { LINE_CORE = 0, LINE_AUTORUN, LINE_SCALING, LINE_FILTER, LINE_COUNT };
+    enum RomSettingLine { LINE_CORE = 0, LINE_AUTORUN, LINE_SCALING, LINE_FILTER, LINE_GOVERNOR, LINE_COUNT };
 
-    // Per ROM option chosen in a list (scaling, filter...), stored in config.ini as
-    // <prefix><system>-<rom>=<id> and passed to the launchers in an environment variable
+    // Option chosen in a list (scaling, filter, CPU governor...):
+    //  - per system: field <systemField> in systems.json (like selectedExec), default <systemDefault>
+    //  - per ROM: <prefix><system>-<rom>=<id> in config.ini, "default" = use the system value
+    // The resolved value is passed to the launchers in the environment variable <envName>
     struct ListOption {
         std::string prefix;                                      // ini section, e.g. "SCALING."
         std::vector<std::pair<std::string, std::string>> values; // id, displayed label
-        std::string defaultId;
+        std::string systemField;                                 // field in systems.json
+        std::string systemDefault;                               // used when the field is missing
         std::string envName;                                     // environment variable for the launchers
+        std::string i18nKey;                                     // title of the settings line
     };
     static const ListOption& scalingOption();
     static const ListOption& filterOption();
+    static const ListOption& governorOption();
     static const std::vector<const ListOption*>& listOptions();
+    static const std::string DEFAULT_VALUE; // "default"
 
     static std::string getOptionKey(const ListOption& opt, const std::string& system, const std::string& rom) {
         // same suffix as the ROM key: <prefix><system>-<rom>
         return opt.prefix + getKey(system, rom).substr(4);
     }
-    // id of the option for a ROM (default if not set or unknown)
-    static std::string getOptionValue(Configuration& cfg, const ListOption& opt,
-                                      const std::string& system, const std::string& rom);
-    std::string getOptionLabel(const ListOption& opt);       // for the current ROM
-    void updateOption(const ListOption& opt, bool increase); // for the current ROM
+    static std::string getOptionValueLabel(const ListOption& opt, const std::string& id);
+    // value of the option for a system (systems.json)
+    static std::string getSystemOptionValue(Cache& cache, Configuration& cfg, const ListOption& opt,
+                                            const std::string& system);
+    // value stored for a ROM, DEFAULT_VALUE if not overridden
+    static std::string getRomOptionValue(Configuration& cfg, const ListOption& opt,
+                                         const std::string& system, const std::string& rom);
+    // value to use for a ROM: its override, else the system value
+    static std::string resolveOptionValue(Cache& cache, Configuration& cfg, const ListOption& opt,
+                                          const std::string& system, const std::string& rom);
+    std::string getOptionLabel(Cache& cache, const ListOption& opt); // for the current ROM
+    void updateOption(const ListOption& opt, bool increase);       // for the current ROM
 
     bool isAutorun();
     void toggleAutorun();

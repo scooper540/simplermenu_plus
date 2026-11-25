@@ -24,7 +24,8 @@ struct ConsoleData {
     bool enabled;
     std::string selectedExec;
     std::string category;
-    int scaling;
+    // every other string field of the system (scaling, filtering, cpuGovernor...)
+    std::map<std::string, std::string> options;
 };
 
 
@@ -57,6 +58,10 @@ public:
 
     // Update selected exec in systems cache
     bool systemCacheUpdateSelectedExec(const std::string& jsonPath, const std::string& systemName, const std::string& newExec);
+
+    // Update (or add) a string field of a system, in systems.json and in memory
+    bool systemCacheUpdateField(const std::string& jsonPath, const std::string& systemName,
+                                const std::string& field, const std::string& value);
 
     ConsoleData getSystemData(const std::string& systemName) {
         return systemsCacheMap[systemName];

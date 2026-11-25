@@ -80,6 +80,7 @@ public:
     static const std::string AUTORUN_SYSTEM; // AUTORUN.system : system of the autorun ROM
     static const std::string SCALING_PREFIX; // SCALING.<system>-<rom> : per ROM scaling mode
     static const std::string FILTER_PREFIX;  // FILTER.<system>-<rom>  : per ROM video filter
+    static const std::string GOVERNOR_PREFIX; // GOVERNOR.<system>-<rom> : per ROM CPU governor
     static const std::string HELP;
     static const std::string FOLDER_VIEW;
     static const std::string ADVANCED;

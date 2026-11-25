@@ -264,12 +264,14 @@ void Application::drawCurrentState() {
         }
         case SYSTEM_SETTINGS:
         {
+            // Order must match SystemSettings::SystemSettingLine
+            const std::string& sys = systemSettings.currentSystem;
             std::vector<Settings::I18nSetting> systemData;
-            Settings::I18nSetting setting;
-            setting.title = systemSettings.currentSystem;
-            setting.value = systemSettings.getDefaultCore(systemSettings.currentSystem, cache);
-            systemData.push_back(setting);
-            renderComponent.drawSettingsMenu(i18n.get("systemSettings"), systemData, currentSystemSettingsIndex);
+            systemData.push_back({tr("coreSelection", "Core Selection"), systemSettings.getDefaultCore(sys, cache)});
+            for (const RomSettings::ListOption* opt : RomSettings::listOptions())
+                systemData.push_back({tr(opt->i18nKey, opt->i18nKey),
+                    RomSettings::getOptionValueLabel(*opt, RomSettings::getSystemOptionValue(cache, cfg, *opt, sys))});
+            renderComponent.drawSettingsMenu(tr("systemSettings", "Folder Settings") + " - " + sys, systemData, currentSystemSettingsIndex);
             break;
         }
         case ROM_SETTINGS:
@@ -278,8 +280,8 @@ void Application::drawCurrentState() {
             // Order must match RomSettings::RomSettingLine
             romData.push_back({i18n.get("coreOverride"), romSettings.getDefaultCore(cache)}); //get selected core for this rom
             romData.push_back({i18n.get("autorun"), romSettings.isAutorun() ? "ON" : "OFF"});
-            romData.push_back({tr("scaling", "Scaling"), romSettings.getOptionLabel(RomSettings::scalingOption())});
-            romData.push_back({tr("filtering", "Filtering"), romSettings.getOptionLabel(RomSettings::filterOption())});
+            for (const RomSettings::ListOption* opt : RomSettings::listOptions())
+                romData.push_back({tr(opt->i18nKey, opt->i18nKey), romSettings.getOptionLabel(cache, *opt)});
             renderComponent.drawSettingsMenu(i18n.get("romSettings"), romData, currentRomSettingsIndex);
             break;
         }
@@ -530,6 +532,7 @@ void Application::handleCommand(ControlMap cmd) {
                 if (!menu.getSystems()[state.currentSystemIndex].isVirtual())
                 {
                     state.currentMenuLevel = MenuLevel::SYSTEM_SETTINGS;
+                    currentSystemSettingsIndex = 0;
                     renderComponent.resetValues();
                     systemSettings.currentSystem = menu.getSystems()[state.currentSystemIndex].getTitle();
                     systemSettings.applyCurrentKey();
@@ -633,12 +636,9 @@ void Application::handleCommand(ControlMap cmd) {
                 state.currentMenuLevel = MenuLevel::MENU_SYSTEM;
                 renderComponent.resetValues();
             } else if (cmd == CMD_UP) { // UP
-                if (state.currentSystemIndex > 0) state.currentSystemIndex--;
-                else state.currentSystemIndex = systemSettings.getEnabledKeys().size() - 1;
-                std::cout << "currentSettingsIndex: " << state.currentSystemIndex << std::endl;
+                currentSystemSettingsIndex = (currentSystemSettingsIndex + SystemSettings::SYS_LINE_COUNT - 1) % SystemSettings::SYS_LINE_COUNT;
             } else if (cmd == CMD_DOWN) { // DOWN
-                state.currentSystemIndex = (state.currentSystemIndex + 1) % (systemSettings.getEnabledKeys().size());
-                std::cout << "currentSettingsIndex: " << state.currentSystemIndex << std::endl;
+                currentSystemSettingsIndex = (currentSystemSettingsIndex + 1) % SystemSettings::SYS_LINE_COUNT;
             }
             break;
         case FILTER_SYSTEM_SETTINGS:
@@ -703,22 +703,25 @@ void Application::handleCommand(ControlMap cmd) {
 
     }
 
-    if(state.currentMenuLevel == SYSTEM_SETTINGS) {
-        if (cmd == CMD_UP) {
-            systemSettings.navigateUp();
-        } else if (cmd == CMD_DOWN) {
-            systemSettings.navigateDown();
-        } else if (cmd == CMD_LEFT) {
-            systemSettings.navigateLeft();
-        } else if (cmd == CMD_RIGHT) {
-            systemSettings.navigateRight();
-        } else if (cmd == CMD_ENTER) {
-            systemSettings.navigateEnter();
+    if(state.currentMenuLevel == SYSTEM_SETTINGS && (cmd == CMD_LEFT || cmd == CMD_RIGHT)) {
+        bool right = (cmd == CMD_RIGHT);
+        if (currentSystemSettingsIndex == SystemSettings::SYS_LINE_CORE) {
+            if (right) systemSettings.navigateRight();
+            else       systemSettings.navigateLeft();
+        } else {
+            // scaling / filtering / CPU governor of the system, saved in systems.json
+            const RomSettings::ListOption* opt =
+                RomSettings::listOptions()[currentSystemSettingsIndex - SystemSettings::SYS_LINE_SCALING];
+            const std::string& sys = systemSettings.currentSystem;
+            std::string id = RomSettings::getSystemOptionValue(cache, cfg, *opt, sys);
+            int n = opt->values.size();
+            int idx = 0;
+            for (int i = 0; i < n; i++)
+                if (opt->values[i].first == id) idx = i;
+            idx = (idx + (right ? 1 : n - 1)) % n;
+            cache.systemCacheUpdateField(cfg.get(Configuration::HOME_PATH) + "systems.json",
+                                         sys, opt->systemField, opt->values[idx].first);
         }
-
-        std::string currentKey = systemSettings.getCurrentKey();
-        std::string currentValue = systemSettings.getCurrentValue();
-
     }
 
     if(state.currentMenuLevel == ROM_SETTINGS) {
@@ -733,10 +736,11 @@ void Application::handleCommand(ControlMap cmd) {
                 if (left || right || cmd == CMD_ENTER) romSettings.toggleAutorun();
                 break;
             case RomSettings::LINE_SCALING:
-                if (left || right) romSettings.updateOption(RomSettings::scalingOption(), right);
-                break;
             case RomSettings::LINE_FILTER:
-                if (left || right) romSettings.updateOption(RomSettings::filterOption(), right);
+            case RomSettings::LINE_GOVERNOR:
+                // same order as RomSettings::listOptions()
+                if (left || right)
+                    romSettings.updateOption(*RomSettings::listOptions()[currentRomSettingsIndex - RomSettings::LINE_SCALING], right);
                 break;
         }
 
@@ -1398,12 +1402,24 @@ void Application::launchRom(const std::string& systemName, const std::string& ro
     std::cout << "Executing: " << command << std::endl;
 #ifndef _WIN32
     setenv("SDL_NOMOUSE", "1", 1);
-    // Per ROM options read by the launchers:
-    //   SIMPLERMENU_SCALING = fullscreen | core | integer | fullheight
-    //   SIMPLERMENU_FILTER  = bicubic | bilinear | nearest | software_nearest | catmull | sharp_bilinear | lanczos
+    // Options read by the launchers (ROM override, else system value from systems.json):
+    //   SIMPLERMENU_SCALING  = fullscreen | core | integer | fullheight
+    //   SIMPLERMENU_FILTER   = bicubic | bilinear | nearest | software_nearest | catmull | sharp_bilinear | lanczos
+    //   SIMPLERMENU_GOVERNOR = conservative | ondemand | userspace | powersave | interactive | performance
     for (const RomSettings::ListOption* opt : RomSettings::listOptions()) {
-        std::string value = RomSettings::getOptionValue(cfg, *opt, systemName, romName);
+        std::string value = RomSettings::resolveOptionValue(cache, cfg, *opt, systemName, romName);
         setenv(opt->envName.c_str(), value.c_str(), 1);
+        std::cout << opt->envName << "=" << value << std::endl;
+    }
+    // CPU governor applied directly, if supported by the kernel
+    {
+        std::string governor = RomSettings::resolveOptionValue(cache, cfg, RomSettings::governorOption(), systemName, romName);
+        std::string available;
+        std::getline(std::ifstream(SYS_CPU_AVAILABLE_GOVERNORS), available);
+        if (available.find(governor) != std::string::npos)
+            std::ofstream(SYS_CPU_GOVERNOR) << governor;
+        else
+            std::cerr << "CPU governor not available: " << governor << " (" << available << ")" << std::endl;
     }
 
     pid_t pid = fork();
@@ -1463,9 +1479,10 @@ void Application::settingsChanged(const std::string& key, const std::string& val
         // AUTORUN.path / AUTORUN.system are already set in cfg, the ini is saved below.
         appSettings.setValue(Configuration::AUTORUN, value);
     }
-    else if(key.rfind(Configuration::SCALING_PREFIX, 0) == 0 || key.rfind(Configuration::FILTER_PREFIX, 0) == 0)
+    else if(std::any_of(RomSettings::listOptions().begin(), RomSettings::listOptions().end(),
+                        [&](const RomSettings::ListOption* o) { return key.rfind(o->prefix, 0) == 0; }))
     {
-        // per ROM scaling / filter, nothing special: saved in ini below
+        // per ROM scaling / filter / governor override, nothing special: saved in ini below
     }
     else if(key == Configuration::BRIGHTNESS)
     {            

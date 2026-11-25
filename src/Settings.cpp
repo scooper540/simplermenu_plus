@@ -368,6 +368,8 @@ void AppSettings::disableAutorun() {
     notifySettingsChange(Configuration::AUTORUN, currentValue);
 }
 
+const std::string RomSettings::DEFAULT_VALUE = "default";
+
 const RomSettings::ListOption& RomSettings::scalingOption() {
     static const ListOption opt = {
         Configuration::SCALING_PREFIX,
@@ -377,8 +379,8 @@ const RomSettings::ListOption& RomSettings::scalingOption() {
             {"integer",    "Integer Scale"},
             {"fullheight", "Scale Full Height"}
         },
-        "fullscreen",
-        "SIMPLERMENU_SCALING"
+        "scaling", "fullheight",
+        "SIMPLERMENU_SCALING", "scaling"
     };
     return opt;
 }
@@ -395,41 +397,87 @@ const RomSettings::ListOption& RomSettings::filterOption() {
             {"sharp_bilinear",   "Sharp Bilinear"},
             {"lanczos",          "Lanczos"}
         },
-        "nearest",
-        "SIMPLERMENU_FILTER"
+        "filtering", "software_nearest",
+        "SIMPLERMENU_FILTER", "filtering"
+    };
+    return opt;
+}
+
+const RomSettings::ListOption& RomSettings::governorOption() {
+    static const ListOption opt = {
+        Configuration::GOVERNOR_PREFIX,
+        {
+            {"conservative", "conservative"},
+            {"ondemand",     "ondemand"},
+            {"userspace",    "userspace"},
+            {"powersave",    "powersave"},
+            {"interactive",  "interactive"},
+            {"performance",  "performance"}
+        },
+        "cpuGovernor", "interactive",
+        "SIMPLERMENU_GOVERNOR", "cpuGovernor"
     };
     return opt;
 }
 
 const std::vector<const RomSettings::ListOption*>& RomSettings::listOptions() {
-    static const std::vector<const ListOption*> options = { &scalingOption(), &filterOption() };
+    static const std::vector<const ListOption*> options = { &scalingOption(), &filterOption(), &governorOption() };
     return options;
 }
 
-std::string RomSettings::getOptionValue(Configuration& cfg, const ListOption& opt,
-                                        const std::string& system, const std::string& rom) {
-    std::string id = cfg.getOrDefault(getOptionKey(opt, system, rom), opt.defaultId);
-    for (const auto& v : opt.values)
-        if (v.first == id) return id;
-    return opt.defaultId; // unknown value in ini -> default
-}
-
-std::string RomSettings::getOptionLabel(const ListOption& opt) {
-    std::string id = getOptionValue(cfg, opt, currentSystem, currentRom);
+std::string RomSettings::getOptionValueLabel(const ListOption& opt, const std::string& id) {
     for (const auto& v : opt.values)
         if (v.first == id) return v.second;
     return id;
 }
 
+std::string RomSettings::getSystemOptionValue(Cache& cache, Configuration& cfg, const ListOption& opt,
+                                              const std::string& system) {
+    cache.systemsCacheLoad(cfg.get(Configuration::HOME_PATH) + "systems.json");
+    ConsoleData data = cache.getSystemData(system);
+    auto it = data.options.find(opt.systemField);
+    if (it != data.options.end())
+        for (const auto& v : opt.values)
+            if (v.first == it->second) return it->second;
+    return opt.systemDefault; // missing or unknown value
+}
+
+std::string RomSettings::getRomOptionValue(Configuration& cfg, const ListOption& opt,
+                                           const std::string& system, const std::string& rom) {
+    std::string id = cfg.getOrDefault(getOptionKey(opt, system, rom), DEFAULT_VALUE);
+    for (const auto& v : opt.values)
+        if (v.first == id) return id;
+    return DEFAULT_VALUE; // not set, "default" or unknown value
+}
+
+std::string RomSettings::resolveOptionValue(Cache& cache, Configuration& cfg, const ListOption& opt,
+                                            const std::string& system, const std::string& rom) {
+    std::string id = getRomOptionValue(cfg, opt, system, rom);
+    return id == DEFAULT_VALUE ? getSystemOptionValue(cache, cfg, opt, system) : id;
+}
+
+std::string RomSettings::getOptionLabel(Cache& cache, const ListOption& opt) {
+    std::string id = getRomOptionValue(cfg, opt, currentSystem, currentRom);
+    if (id != DEFAULT_VALUE)
+        return getOptionValueLabel(opt, id);
+    std::string def;
+    try { def = i18n.get("default"); } catch (...) { def = "Default"; }
+    return def + " (" + getOptionValueLabel(opt, getSystemOptionValue(cache, cfg, opt, currentSystem)) + ")";
+}
+
 void RomSettings::updateOption(const ListOption& opt, bool increase) {
-    std::string id = getOptionValue(cfg, opt, currentSystem, currentRom);
-    int n = opt.values.size();
+    // "default" first, then the values
+    std::vector<std::string> ids = {DEFAULT_VALUE};
+    for (const auto& v : opt.values)
+        ids.push_back(v.first);
+    std::string id = getRomOptionValue(cfg, opt, currentSystem, currentRom);
+    int n = ids.size();
     int idx = 0;
     for (int i = 0; i < n; i++)
-        if (opt.values[i].first == id) idx = i;
+        if (ids[i] == id) idx = i;
     idx = (idx + (increase ? 1 : n - 1)) % n;
-    std::cout << "UPDATING " << opt.prefix << " " << opt.values[idx].first << std::endl;
-    notifySettingsChange(getOptionKey(opt, currentSystem, currentRom), opt.values[idx].first);
+    std::cout << "UPDATING " << opt.prefix << " " << ids[idx] << std::endl;
+    notifySettingsChange(getOptionKey(opt, currentSystem, currentRom), ids[idx]);
 }
 
 bool RomSettings::isAutorun() {
