@@ -155,7 +155,7 @@ Application::Application(const std::string& szBasePath, const std::string& szSta
     for (const auto& [key, data] : consoleDataMap) { // Structured binding (C++17)
         categories.insert(data.category);
     }
-    lstUniqueCategories = std::vector(categories.begin(), categories.end());
+    lstUniqueCategories = std::vector<std::string>(categories.begin(), categories.end());
     filterSettings.iCurrentFilter = state.currentFilterCategory;
     filterSettings.allCategories = lstUniqueCategories;
     // Initialize joystick
