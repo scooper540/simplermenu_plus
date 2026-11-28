@@ -53,7 +53,13 @@ const std::string Configuration::CORE_SETTINGS = std::string("APPLICATION.coreSe
 const std::string Configuration::RESTART = std::string("APPLICATION.restart");
 const std::string Configuration::QUIT = std::string("APPLICATION.quit");
 const std::string Configuration::AUTORUN = std::string("APPLICATION.autorun");
+const std::string Configuration::AUTORUN_PATH = std::string("AUTORUN.path");
+const std::string Configuration::AUTORUN_SYSTEM = std::string("AUTORUN.system");
+const std::string Configuration::SCALING_PREFIX = std::string("SCALING.");
+const std::string Configuration::FILTER_PREFIX = std::string("FILTER.");
+const std::string Configuration::GOVERNOR_PREFIX = std::string("GOVERNOR.");
 const std::string Configuration::HELP = std::string("APPLICATION.help");
+const std::string Configuration::FOLDER_VIEW = std::string("APPLICATION.folderView");
 const std::string Configuration::ADVANCED = std::string("APPLICATION.advanced");
 
 // CONFIG . SYSTEM section
@@ -226,6 +232,10 @@ void Configuration::set(const std::string& id, const std::string& value) {
 std::string Configuration::get(const std::string& id) const {
     // TODO exceptions  ptree_bad_path, ptree_bad_data, both from ptree_error 
     return mainPt.get<std::string>(id);
+}
+
+std::string Configuration::getOrDefault(const std::string& id, const std::string& defaultValue) const {
+    return mainPt.get<std::string>(id, defaultValue);
 }
 
 bool Configuration::getBool(const std::string& id) const {

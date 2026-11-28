@@ -180,7 +180,11 @@ std::map<std::string, ConsoleData> Cache::systemsCacheLoad(const std::string& js
         if (sys.HasMember("category") && sys["category"].IsString()) {
             data.category = sys["category"].GetString();
         }
-        // Optionally handle aliasFile, scaling, etc. if needed
+        // other string fields: scaling, filtering, cpuGovernor...
+        for (auto m = sys.MemberBegin(); m != sys.MemberEnd(); ++m) {
+            if (m->value.IsString())
+                data.options[m->name.GetString()] = m->value.GetString();
+        }
 
         systemsCacheMap[name] = data;
     }
@@ -191,9 +195,11 @@ std::map<std::string, ConsoleData> Cache::systemsCacheLoad(const std::string& js
 bool Cache::systemCacheUpdateSelectedExec(const std::string& jsonPath, 
                                           const std::string& systemName, 
                                           const std::string& newExec) {
+    return systemCacheUpdateField(jsonPath, systemName, "selectedExec", newExec);
+}
 
-    // FIXME: this should be done in memory and then marked to be saved to disk
-
+bool Cache::systemCacheUpdateField(const std::string& jsonPath, const std::string& systemName,
+                                   const std::string& field, const std::string& value) {
     FILE* fp = fopen(jsonPath.c_str(), "r");
     if (!fp) return false;
 
@@ -207,8 +213,12 @@ bool Cache::systemCacheUpdateSelectedExec(const std::string& jsonPath,
 
     rapidjson::Value& sys = doc[systemName.c_str()];
     rapidjson::Document::AllocatorType& allocator = doc.GetAllocator();
-    sys.RemoveMember("selectedExec");
-    sys.AddMember("selectedExec", rapidjson::Value(newExec.c_str(), allocator), allocator);
+    if (sys.HasMember(field.c_str())) {
+        sys[field.c_str()].SetString(value.c_str(), allocator); // keep the field position
+    } else {
+        sys.AddMember(rapidjson::Value(field.c_str(), allocator),
+                      rapidjson::Value(value.c_str(), allocator), allocator);
+    }
 
     fp = fopen(jsonPath.c_str(), "w");
     if (!fp) return false;
@@ -218,5 +228,12 @@ bool Cache::systemCacheUpdateSelectedExec(const std::string& jsonPath,
     doc.Accept(writer);
     fclose(fp);
 
+    // keep the in-memory copy in sync (used when launching a ROM)
+    auto it = systemsCacheMap.find(systemName);
+    if (it != systemsCacheMap.end()) {
+        it->second.options[field] = value;
+        if (field == "selectedExec")
+            it->second.selectedExec = value;
+    }
     return true;
 }

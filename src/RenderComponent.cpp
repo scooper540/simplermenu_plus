@@ -24,6 +24,7 @@ RenderComponent::RenderComponent(Configuration& cfg, Theme& theme, FavoritesMana
 }
 
 RenderComponent::~RenderComponent() {
+    freeFullScreenImage();
     if(background) {
         SDL_FreeSurface(background);
     }
@@ -728,10 +729,218 @@ void RenderComponent::drawMessage(const std::string& msg)
 }
 void RenderComponent::drawHelp()
 {
-    clearScreen();
-
-    setBackground(cfg.getThemePath() + "help.png");
+    drawFullScreenImage(cfg.getThemePath() + "help.png");
 }
+
+// Draw an image stretched to the whole screen.
+// The surface is cached: the file is only loaded again when the path changes.
+// Returns false if the image cannot be loaded (a black screen is drawn instead).
+bool RenderComponent::drawFullScreenImage(const std::string& imagePath)
+{
+    if (!fullScreenImage || imagePath != lastFullScreenImagePath)
+    {
+        freeFullScreenImage();
+        lastFullScreenImagePath = imagePath;
+
+        SDL_Surface* loadedSurface = IMG_Load(imagePath.c_str());
+        if (!loadedSurface)
+        {
+            std::cerr << "Failed to load fullscreen image " << imagePath
+                      << ": " << IMG_GetError() << std::endl;
+        }
+        else
+        {
+            // resizeImg frees loadedSurface and returns a display-formatted surface
+            fullScreenImage = resizeImg(loadedSurface, screen->w, screen->h);
+        }
+    }
+
+    clearScreen();
+    if (!fullScreenImage)
+        return false;
+
+    SDL_BlitSurface(fullScreenImage, nullptr, screen, nullptr);
+    return true;
+}
+
+// Area used by drawTextScreen / wrapTextLines
+static int textScreenMargin(int screenW) { return screenW / 20; }
+
+std::vector<std::string> RenderComponent::wrapTextLines(const std::vector<std::string>& lines)
+{
+    std::string fontPath = cfg.getThemePath() + theme.getValue(Configuration::SETTINGS_FONT);
+    if (settingsFont == nullptr)
+        settingsFont = TTF_OpenFont(fontPath.c_str(), theme.getIntValue(Configuration::SETTINGS_ITEM_FONT_SIZE));
+
+    int maxW = screen->w - 2 * textScreenMargin(screen->w);
+    std::vector<std::string> result;
+    for (const std::string& line : lines) {
+        int w = 0;
+        if (!settingsFont || line.empty() || (TTF_SizeUTF8(settingsFont, line.c_str(), &w, nullptr) == 0 && w <= maxW)) {
+            result.push_back(line);
+            continue;
+        }
+        // too wide: cut on UTF-8 character boundaries, at the last space when possible
+        std::string current;
+        size_t i = 0;
+        while (i < line.size()) {
+            size_t len = 1;
+            while (i + len < line.size() && (static_cast<unsigned char>(line[i + len]) & 0xC0) == 0x80)
+                len++;
+            std::string candidate = current + line.substr(i, len);
+            TTF_SizeUTF8(settingsFont, candidate.c_str(), &w, nullptr);
+            if (w > maxW && !current.empty()) {
+                size_t sp = current.rfind(' ');
+                if (sp != std::string::npos && sp > current.size() / 2) {
+                    result.push_back(current.substr(0, sp));
+                    current = current.substr(sp + 1);
+                } else {
+                    result.push_back(current);
+                    current.clear();
+                }
+                continue; // retry this character on the new line
+            }
+            current = candidate;
+            i += len;
+        }
+        result.push_back(current);
+    }
+    return result;
+}
+
+int RenderComponent::drawTextScreen(const std::string& title, const std::vector<std::string>& lines,
+                                    int firstLine, const std::string& footer)
+{
+    std::string backgroundPath = cfg.getThemePath() + theme.getValue(Configuration::SETTINGS_BACKGROUND);
+    std::string fontPath = cfg.getThemePath() + theme.getValue(Configuration::SETTINGS_FONT);
+    if (settingsFont == nullptr)
+        settingsFont = TTF_OpenFont(fontPath.c_str(), theme.getIntValue(Configuration::SETTINGS_ITEM_FONT_SIZE));
+    if (titleFont == nullptr)
+        titleFont = TTF_OpenFont(fontPath.c_str(), theme.getIntValue(Configuration::SETTINGS_TITLE_FONT_SIZE));
+    if (background == nullptr || lastLoadedBackground != backgroundPath)
+        setBackground(backgroundPath);
+    if (background)
+        SDL_BlitSurface(background, NULL, screen, NULL);
+    else
+        clearScreen();
+
+    renderText(title, titleFont,
+               theme.getIntValue(Configuration::SETTINGS_TITLE_X), theme.getIntValue(Configuration::SETTINGS_TITLE_Y),
+               theme.getColor(Configuration::SETTINGS_TITLE_COLOR), theme.getIntValue(Configuration::SETTINGS_TITLE_ALIGNMENT));
+
+    int W = screen->w;
+    int H = screen->h;
+    int margin = textScreenMargin(W);
+    int lineH = settingsFont ? TTF_FontLineSkip(settingsFont) : 20;
+    int top = theme.getIntValue(Configuration::SETTINGS_ITEM_START_Y) - lineH / 2;
+    if (top < H / 10) top = H / 10;
+    int bottom = H * 90 / 100;
+
+    // dark box behind the text for readability
+    SDL_Rect box = {(Sint16)(margin / 2), (Sint16)(top - 4), (Uint16)(W - margin), (Uint16)(bottom - top + 8)};
+    SDL_FillRect(screen, &box, SDL_MapRGB(screen->format, 15, 15, 15));
+
+    int visible = std::max(1, (bottom - top) / lineH);
+    const SDL_Color textColor = {230, 230, 230};
+    for (int i = 0; i < visible && firstLine + i < (int)lines.size(); i++) {
+        const std::string& l = lines[firstLine + i];
+        if (!l.empty())
+            renderText(l, settingsFont, margin, top + i * lineH + lineH / 2, textColor, 0);
+    }
+
+    // scroll position on the right
+    if ((int)lines.size() > visible) {
+        int barH = std::max(10, (bottom - top) * visible / (int)lines.size());
+        int barY = top + (bottom - top - barH) * firstLine / std::max(1, (int)lines.size() - visible);
+        SDL_Rect bar = {(Sint16)(W - margin / 2 - 6), (Sint16)barY, 4, (Uint16)barH};
+        SDL_Color sel = theme.getColor(Configuration::SEL_ITEM_FONT_COLOR);
+        SDL_FillRect(screen, &bar, SDL_MapRGB(screen->format, sel.r, sel.g, sel.b));
+    }
+
+    renderText(footer, settingsFont, W / 2, H * 95 / 100, {255, 255, 255}, 1);
+    return visible;
+}
+
+// On screen keyboard used by the ROM search
+//  - title : window title
+//  - query : text typed so far
+//  - keys  : rows of keys (rows can have a different number of keys)
+//  - info  : text displayed on the right of the query (number of results)
+//  - hint  : controls help displayed at the bottom
+void RenderComponent::drawSearchKeyboard(const std::string& title, const std::string& query,
+                                         const std::vector<std::vector<std::string>>& keys, int selRow, int selCol,
+                                         const std::string& info, const std::string& hint)
+{
+    std::string backgroundPath = cfg.getThemePath() + theme.getValue(Configuration::SETTINGS_BACKGROUND);
+    std::string fontPath = cfg.getThemePath() + theme.getValue(Configuration::SETTINGS_FONT);
+    if (settingsFont == nullptr)
+        settingsFont = TTF_OpenFont(fontPath.c_str(), theme.getIntValue(Configuration::SETTINGS_ITEM_FONT_SIZE));
+    if (titleFont == nullptr)
+        titleFont = TTF_OpenFont(fontPath.c_str(), theme.getIntValue(Configuration::SETTINGS_TITLE_FONT_SIZE));
+    if (background == nullptr || lastLoadedBackground != backgroundPath)
+        setBackground(backgroundPath);
+
+    if (background)
+        SDL_BlitSurface(background, NULL, screen, NULL);
+    else
+        clearScreen();
+
+    renderText(title, titleFont,
+               theme.getIntValue(Configuration::SETTINGS_TITLE_X), theme.getIntValue(Configuration::SETTINGS_TITLE_Y),
+               theme.getColor(Configuration::SETTINGS_TITLE_COLOR), theme.getIntValue(Configuration::SETTINGS_TITLE_ALIGNMENT));
+
+    const SDL_Color white = {255, 255, 255};
+    const SDL_Color black = {0, 0, 0};
+    const SDL_Color selColor = theme.getColor(Configuration::SEL_ITEM_FONT_COLOR);
+    const Uint32 keyFill = SDL_MapRGB(screen->format, 45, 45, 45);
+    const Uint32 boxFill = SDL_MapRGB(screen->format, 20, 20, 20);
+    const Uint32 selFill = SDL_MapRGB(screen->format, selColor.r, selColor.g, selColor.b);
+
+    int W = screen->w;
+    int H = screen->h;
+    int margin = W / 10;
+
+    // Query box
+    int boxY = H * 22 / 100;
+    int boxH = H / 10;
+    SDL_Rect box = {(Sint16)margin, (Sint16)boxY, (Uint16)(W - 2 * margin), (Uint16)boxH};
+    SDL_FillRect(screen, &box, boxFill);
+    renderText(query + "_", settingsFont, margin + 10, boxY + boxH / 2, white, 0);
+    renderText(info, settingsFont, W - margin - 10, boxY + boxH / 2, selColor, 2);
+
+    // Keys
+    int kTop = H * 36 / 100;
+    int kBottom = H * 88 / 100;
+    int nbRows = keys.size();
+    if (nbRows == 0) return;
+    int rowH = (kBottom - kTop) / nbRows;
+    for (int r = 0; r < nbRows; r++) {
+        int n = keys[r].size();
+        if (n == 0) continue;
+        int keyW = (W - 2 * margin) / n;
+        for (int c = 0; c < n; c++) {
+            bool sel = (r == selRow && c == selCol);
+            SDL_Rect k = {(Sint16)(margin + c * keyW + 2), (Sint16)(kTop + r * rowH + 2),
+                          (Uint16)(keyW - 4), (Uint16)(rowH - 4)};
+            SDL_FillRect(screen, &k, sel ? selFill : keyFill);
+            renderText(keys[r][c], settingsFont, k.x + k.w / 2, k.y + k.h / 2, sel ? black : white, 1);
+        }
+    }
+
+    // Controls help
+    renderText(hint, settingsFont, W / 2, H * 94 / 100, white, 1);
+}
+
+void RenderComponent::freeFullScreenImage()
+{
+    if (fullScreenImage)
+    {
+        SDL_FreeSurface(fullScreenImage);
+        fullScreenImage = nullptr;
+    }
+    lastFullScreenImagePath.clear();
+}
+
 void RenderComponent::loadThumbnail(const std::string& romPath) 
 {
     boost::filesystem::path path(romPath);
