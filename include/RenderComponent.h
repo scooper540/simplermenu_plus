@@ -13,6 +13,7 @@
 #include "Settings.h"
 #include "Menu.h"
 #include "FavoriteManager.h"
+#include "SectionManager.h"
 
 class RenderComponent {
 private:
@@ -53,6 +54,10 @@ private:
     int screenWidth;
 
     std::string currentBackgroundPath;
+
+    // Fullscreen image (help screen, etc.) - cached to avoid reloading each frame
+    SDL_Surface* fullScreenImage = nullptr;
+    std::string  lastFullScreenImagePath;
 
     static std::unordered_map<std::string, std::string> aliasMap;
 
@@ -402,9 +407,20 @@ public:
     void printBattery();
     void loadAliases();
     void drawMessage(const std::string& msg);
+    void drawHelp();
+    bool drawFullScreenImage(const std::string& imagePath);
+    // Text output window (Advanced scripts): lines must be wrapped with wrapTextLines()
+    // Returns the number of lines visible on screen
+    int drawTextScreen(const std::string& title, const std::vector<std::string>& lines,
+                       int firstLine, const std::string& footer);
+    std::vector<std::string> wrapTextLines(const std::vector<std::string>& lines);
+    void drawSearchKeyboard(const std::string& title, const std::string& query,
+                            const std::vector<std::vector<std::string>>& keys, int selRow, int selCol,
+                            const std::string& info, const std::string& hint);
+    void freeFullScreenImage();
     std::string getAlias(const std::string& title);
     void drawSystemGrid(std::vector<System> listSystems, int selected, int numRoms);
-    
+    void drawSectionGrid(std::vector<SectionItem> listSections, int selected);
     void update();
 
     void setScreenSize(int screenWidth, int screenHeight)

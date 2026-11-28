@@ -17,6 +17,7 @@ enum ControlMap {
     CMD_PREV_PAGE,
     CMD_NEXT_PAGE,
     CMD_TOGGLE_FAVORITE,
+    CMD_SEARCH,
     CMD_NONE
 };
 

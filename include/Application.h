@@ -26,6 +26,8 @@
 #include "Settings.h"
 #include "I18n.h"
 #include "FavoriteManager.h"
+#include "SectionManager.h"
+#include "ScriptManager.h"
 
 
 namespace pt = boost::property_tree;
@@ -49,6 +51,7 @@ private:
     AppSettings appSettings;
     SystemSettings systemSettings;
     RomSettings romSettings;
+    FilterSystemSettings filterSettings;
 
     ControlMapping controlMapping;
     RenderComponent renderComponent;
@@ -56,6 +59,7 @@ private:
     HelperUtils helper;
     
     FavoritesManager favManager;
+    SectionManager sectionManager;
 
     std::vector<ILanguageObserver *> langObservers;
 
@@ -65,6 +69,8 @@ private:
     int currentSystemSettingsIndex = 0;
     int currentRomSettingsIndex = 0;
     int currentSettingsValue = 0;
+    std::vector<std::string> lstUniqueCategories;
+    int currentCategory = 0;
     // Pending core override — flushed to disk only on CMD_BACK from ROM_SETTINGS
     bool hasPendingCoreOverride = false;
     std::string pendingCoreOverridePath;
@@ -72,6 +78,60 @@ private:
 
     bool isButtonHeld;
     bool isApplicationStarted;
+    bool isHelpDisplayed = false; // fullscreen help image shown, closed with START
+
+    // ROM search (button Y): global from sections/systems, per system from a ROM list
+    // Folder view of the ROM list (APPLICATION.folderView): ROMs stored in sub folders
+    // ("folder/file" titles) are displayed as folders that can be opened
+    struct FolderEntry {
+        bool isFolder;
+        std::string name;   // folder name or ROM file name
+        int romIndex;       // index in the system ROM list, -1 for a folder
+    };
+    std::vector<FolderEntry> folderEntries;
+    std::string currentFolder;             // "" = system root, else "a" or "a/b"
+    int folderIndex = 0;                   // selected entry
+    int folderSystemIndex = -1;            // system the entries were built for, -1 = rebuild
+    bool folderEntriesDirty = true;
+
+    bool isFolderViewActive();
+    void syncFolderView();
+    void buildFolderEntries();
+    void openFolderAtRom(int romIndex);
+    void openFolderRoot();
+    bool handleFolderView(ControlMap cmd);
+
+    // Advanced window (Settings > Advanced): scripts from advanced.json
+    ScriptManager scriptManager;
+    int advancedIndex = 0;                 // selected script
+    std::string advancedTitle;             // name of the script displayed
+    std::vector<std::string> advancedLines;// wrapped output of the last script
+    int advancedScroll = 0;
+    int advancedVisibleLines = 1;          // returned by the renderer, used for paging
+
+    void openAdvanced();
+    void runAdvancedScript();
+    void handleAdvanced(ControlMap cmd);
+    void drawAdvanced();
+
+    bool inSearchResults = false;          // menu currently holds the search results
+    std::string searchScope;               // system searched, empty = all systems
+    std::string searchQuery;
+    int searchRow = 0;                     // selected key on the keyboard
+    int searchCol = 0;
+    std::vector<Rom> searchSource;         // ROMs searched in
+    std::vector<Rom> searchResults;        // ROMs matching searchQuery (updated live)
+    Menu savedMenu;                        // menu and state before the search, restored on exit
+    State savedState;
+
+    static const std::vector<std::vector<std::string>>& searchKeyboard();
+    void openSearch(bool global);
+    void handleSearchKeyboard(ControlMap cmd);
+    void updateSearchResults();
+    void showSearchResults();
+    void closeSearch();
+    void drawSearchKeyboard();
+    std::string tr(const std::string& key, const std::string& fallback);
     SDL_Event lastHeldEvent;
     unsigned int repeatStartTime;
     unsigned int repeatInterval;
@@ -80,7 +140,8 @@ private:
     void loadCache(bool force = false);
 
     std::vector<CachedMenuItem> populateCache();
-
+    
+    void populateMenu(Menu& menu, std::string& category);
     void populateMenu(Menu& menu);
 
 public:
@@ -97,6 +158,15 @@ public:
     void print_list();
     
     void launchRom();
+    void launchRom(const std::string& systemName, const std::string& romName, const std::string& romPath);
+    void checkAutorun();
+
+    // Charging screen: shown at boot when the charger is plugged, until START is pressed.
+    // The screen is turned off quickly and the CPU governor set to powersave meanwhile.
+    bool isChargingScreen = false;
+    std::string savedCpuGovernor;          // restored when leaving the charging screen
+    bool checkChargingScreen();
+    void exitChargingScreen();
 
     bool isInteger(const std::string &s);
 

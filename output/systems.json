@@ -3,6 +3,9 @@
         "enabled": true,
         "category": "computer",
         "selectedExec": "puae_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "puae_libretro",
             "puae2021_libretro",
@@ -38,15 +41,6 @@
     "AMIGA CD": {
         "enabled": true,
         "category": "computer",
-        "selectedExec": "puae_libretro",
-        "execs": [
-            "puae_libretro",
-            "puae2021_libretro",
-            "uae4arm_libretro"
-        ],
-        "romDirs": [
-            "AMIGACD"
-        ],
         "romExts": [
             ".adf",
             ".adz",
@@ -69,12 +63,27 @@
             ".m3u",
             ".zip",
             ".7z"
-        ]
+        ],
+        "execs": [
+            "puae_libretro",
+            "puae2021_libretro",
+            "uae4arm_libretro"
+        ],
+        "romDirs": [
+            "AMIGACD"
+        ],
+        "selectedExec": "puae_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive"
     },
     "AMSTRAD CPC": {
         "enabled": true,
         "category": "computer",
         "selectedExec": "cap32_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "cap32_libretro"
         ],
@@ -94,7 +103,7 @@
     },
     "APPS": {
         "enabled": true,
-        "category": "arcade",
+        "category": "misc",
         "romExts": [
             ".sh"
         ],
@@ -104,12 +113,18 @@
         "romDirs": [
             "../apps"
         ],
-        "selectedExec": "generic"
+        "selectedExec": "generic",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive"
     },
     "ARCADE": {
         "enabled": true,
         "category": "arcade",
         "selectedExec": "fbalpha2012_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "fbneo_libretro",
             "mame2003_plus_libretro",
@@ -130,6 +145,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "stella2014_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "stella2014_libretro"
         ],
@@ -146,6 +164,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "atari800_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "atari800_libretro"
         ],
@@ -168,6 +189,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "prosystem_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "prosystem_libretro"
         ],
@@ -183,6 +207,9 @@
         "enabled": true,
         "category": "handheld",
         "selectedExec": "handy_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "handy_libretro"
         ],
@@ -198,22 +225,28 @@
     },
     "BENNUGD": {
         "enabled": true,
-        "category": "handheld",
-        "selectedExec": "bennugd_libretro",
+        "category": "misc",
+        "romExts": [
+            ".dat"
+        ],
         "execs": [
             "bennugd_libretro"
         ],
         "romDirs": [
             "BENNUGD"
         ],
-        "romExts": [
-            ".dat"
-        ]
+        "selectedExec": "bennugd_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive"
     },
     "CAVE": {
         "enabled": true,
         "category": "arcade",
         "selectedExec": "fbalpha2012_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "fbneo_libretro",
             "mame2003_plus_libretro",
@@ -278,12 +311,18 @@
         "romDirs": [
             "COMMODORE"
         ],
-        "selectedExec": "vice_x64_libretro"
+        "selectedExec": "vice_x64_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive"
     },
     "CPS": {
         "enabled": true,
         "category": "arcade",
         "selectedExec": "fbalpha2012_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "fbneo_libretro",
             "mame2003_plus_libretro",
@@ -303,6 +342,9 @@
         "enabled": true,
         "category": "arcade",
         "selectedExec": "fbalpha2012_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "fbneo_libretro",
             "mame2003_plus_libretro",
@@ -321,6 +363,9 @@
         "enabled": true,
         "category": "arcade",
         "selectedExec": "fbalpha2012_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "fbneo_libretro",
             "mame2003_plus_libretro",
@@ -339,6 +384,9 @@
         "enabled": true,
         "category": "arcade",
         "selectedExec": "fbalpha2012_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "fbneo_libretro",
             "mame2003_plus_libretro",
@@ -355,8 +403,11 @@
     },
     "DOOM": {
         "enabled": true,
-        "category": "console",
+        "category": "misc",
         "selectedExec": "prboom_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "prboom_libretro"
         ],
@@ -371,6 +422,9 @@
         "enabled": true,
         "category": "computer",
         "selectedExec": "dosbox_pure_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "dosbox_pure_libretro"
         ],
@@ -400,6 +454,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "freechaf_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "freechaf_libretro"
         ],
@@ -418,6 +475,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "fceumm_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "fceumm_libretro",
             "nestopia_libretro",
@@ -437,6 +497,9 @@
         "enabled": true,
         "category": "arcade",
         "selectedExec": "fbalpha2012_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "fbneo_libretro",
             "mame2003_plus_libretro",
@@ -456,6 +519,9 @@
         "enabled": true,
         "category": "handheld",
         "selectedExec": "gw_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "gw_libretro"
         ],
@@ -472,6 +538,9 @@
         "enabled": true,
         "category": "handheld",
         "selectedExec": "gambatte_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "gambatte_libretro",
             "gearboy_libretro",
@@ -491,6 +560,9 @@
         "enabled": true,
         "category": "handheld",
         "selectedExec": "gpsp_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "mgba_libretro",
             "gpsp_libretro",
@@ -509,6 +581,9 @@
         "enabled": true,
         "category": "handheld",
         "selectedExec": "gambatte_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "gambatte_libretro",
             "gearboy_libretro",
@@ -526,6 +601,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "picodrive_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "genesis_plus_gx_libretro",
             "picodrive_libretro"
@@ -543,6 +621,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "freeintv_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "freeintv_libretro"
         ],
@@ -561,6 +642,9 @@
         "enabled": true,
         "category": "handheld",
         "selectedExec": "freej2me-plus_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "freej2me-plus_libretro",
             "freej2me_libretro"
@@ -576,6 +660,9 @@
         "enabled": true,
         "category": "handheld",
         "selectedExec": "gambatte_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "gambatte_libretro",
             "gearboy_libretro",
@@ -595,6 +682,9 @@
         "enabled": true,
         "category": "computer",
         "selectedExec": "bluemsx_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "bluemsx_libretro"
         ],
@@ -615,6 +705,9 @@
         "enabled": true,
         "category": "arcade",
         "selectedExec": "fbneo_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "fbneo_libretro",
             "fbalpha2012_libretro"
@@ -630,6 +723,9 @@
         "enabled": true,
         "category": "arcade",
         "selectedExec": "fbneo_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "fbneo_libretro",
             "fbalpha2012_libretro"
@@ -648,6 +744,9 @@
         "enabled": true,
         "category": "handheld",
         "selectedExec": "mednafen_ngp_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "mednafen_ngp_libretro"
         ],
@@ -665,6 +764,9 @@
         "enabled": true,
         "category": "handheld",
         "selectedExec": "mednafen_ngp_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "mednafen_ngp_libretro"
         ],
@@ -681,13 +783,17 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "fceumm_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "fceumm_libretro",
             "nestopia_libretro",
             "quicknes_libretro"
         ],
         "romDirs": [
-            "FC", "NES"
+            "FC",
+            "NES"
         ],
         "romExts": [
             ".nes",
@@ -701,6 +807,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "o2em_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "o2em_libretro"
         ],
@@ -718,6 +827,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "mednafen_pce_fast_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "mednafen_pce_fast_libretro",
             "mednafen_pce_libretro",
@@ -736,6 +848,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "mednafen_pce_fast_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "mednafen_pce_fast_libretro",
             "mednafen_pce_libretro",
@@ -761,6 +876,9 @@
         "enabled": true,
         "category": "handheld",
         "selectedExec": "fake08_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "fake08_libretro"
         ],
@@ -776,6 +894,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "pcsx_rearmed_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "pcsx_rearmed_libretro"
         ],
@@ -805,6 +926,9 @@
         "enabled": true,
         "category": "handheld",
         "selectedExec": "pokemini_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "pokemini_libretro"
         ],
@@ -818,7 +942,7 @@
     },
     "PORTS": {
         "enabled": true,
-        "category": "arcade",
+        "category": "misc",
         "romExts": [
             ".sh"
         ],
@@ -828,12 +952,18 @@
         "romDirs": [
             "PORTS"
         ],
-        "selectedExec": "generic"
+        "selectedExec": "generic",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive"
     },
     "SATELLAVIEW": {
         "enabled": true,
         "category": "console",
         "selectedExec": "snes9x2005_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "snes9x2002_libretro",
             "snes9x2005_libretro",
@@ -857,6 +987,9 @@
         "enabled": true,
         "category": "computer",
         "selectedExec": "scummvm_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "scummvm_libretro"
         ],
@@ -873,6 +1006,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "picodrive_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "genesis_plus_gx_libretro",
             "picodrive_libretro"
@@ -902,6 +1038,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "picodrive_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "genesis_plus_gx_libretro",
             "picodrive_libretro"
@@ -923,6 +1062,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "picodrive_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "genesis_plus_gx_libretro",
             "picodrive_libretro"
@@ -952,6 +1094,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "picodrive_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "genesis_plus_gx_libretro",
             "picodrive_libretro"
@@ -968,6 +1113,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "picodrive_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "genesis_plus_gx_libretro",
             "picodrive_libretro"
@@ -988,6 +1136,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "snes9x2005_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "snes9x2002_libretro",
             "snes9x2005_libretro",
@@ -1011,6 +1162,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "snes9x2005_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "snes9x2002_libretro",
             "snes9x2005_libretro",
@@ -1034,6 +1188,9 @@
         "enabled": true,
         "category": "handheld",
         "selectedExec": "gambatte_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "gambatte_libretro",
             "gearboy_libretro",
@@ -1052,6 +1209,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "mednafen_pce_fast_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "mednafen_pce_fast_libretro",
             "mednafen_pce_libretro",
@@ -1078,6 +1238,9 @@
         "enabled": true,
         "category": "computer",
         "selectedExec": "tic80_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "tic80_libretro"
         ],
@@ -1099,6 +1262,9 @@
         "enabled": true,
         "category": "console",
         "selectedExec": "vecx_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "vecx_libretro"
         ],
@@ -1162,7 +1328,10 @@
         "romDirs": [
             "VIC20"
         ],
-        "selectedExec": "vice_x64_libretro"
+        "selectedExec": "vice_x64_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive"
     },
     "VIRTUAL BOY": {
         "enabled": true,
@@ -1179,12 +1348,18 @@
         "romDirs": [
             "VB"
         ],
-        "selectedExec": "mednafen_vb_libretro"
+        "selectedExec": "mednafen_vb_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive"
     },
     "WONDERSWAN": {
         "enabled": true,
         "category": "handheld",
         "selectedExec": "mednafen_wswan_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "mednafen_wswan_libretro"
         ],
@@ -1202,6 +1377,9 @@
         "enabled": true,
         "category": "handheld",
         "selectedExec": "mednafen_wswan_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "mednafen_wswan_libretro"
         ],
@@ -1215,10 +1393,49 @@
             ".7z"
         ]
     },
+    "VIDEO": {
+        "enabled": true,
+        "category": "misc",
+        "selectedExec": "ffmpeg_standalone",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
+        "execs": [
+            "ffmpeg_standalone"
+        ],
+        "romDirs": [
+            "../videos"
+        ],
+        "romExts": [
+            ".mp4",
+            ".avi"
+        ]
+    },
+    "MUSIC": {
+        "enabled": true,
+        "category": "misc",
+        "selectedExec": "ffmpeg_standalone",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
+        "execs": [
+            "ffmpeg_standalone"
+        ],
+        "romDirs": [
+            "../music"
+        ],
+        "romExts": [
+            ".mp3",
+            ".wav"
+        ]
+    },
     "ZX SPECTRUM": {
         "enabled": true,
         "category": "computer",
         "selectedExec": "fuse_libretro",
+        "scaling": "fullheight",
+        "filtering": "software_nearest",
+        "cpuGovernor": "interactive",
         "execs": [
             "fuse_libretro"
         ],

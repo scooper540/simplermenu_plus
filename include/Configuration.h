@@ -75,6 +75,16 @@ public:
     static const std::string CORE_SETTINGS;
     static const std::string RESTART;
     static const std::string QUIT;
+    static const std::string AUTORUN;        // display name of the autorun ROM or "OFF"
+    static const std::string AUTORUN_PATH;   // AUTORUN.path   : full path of the autorun ROM
+    static const std::string AUTORUN_SYSTEM; // AUTORUN.system : system of the autorun ROM
+    static const std::string SCALING_PREFIX; // SCALING.<system>-<rom> : per ROM scaling mode
+    static const std::string FILTER_PREFIX;  // FILTER.<system>-<rom>  : per ROM video filter
+    static const std::string GOVERNOR_PREFIX; // GOVERNOR.<system>-<rom> : per ROM CPU governor
+    static const std::string HELP;
+    static const std::string FOLDER_VIEW;
+    static const std::string ADVANCED;
+
 
     // CONFIG . GAME section
     static const std::string ROM_OVERCLOCK;
@@ -94,6 +104,13 @@ public:
     static const std::string THEME_BACKGROUND;
     static const std::string SETTINGS_BACKGROUND;
     static const std::string SETTINGS_FONT;
+    static const std::string SETTINGS_TITLE_X;
+    static const std::string SETTINGS_TITLE_Y;
+    static const std::string SETTINGS_TITLE_COLOR;
+    static const std::string SETTINGS_TITLE_ALIGNMENT; 
+    static const std::string SETTINGS_ITEM_VALUE_X_OFFSET;
+    static const std::string SETTINGS_ITEM_VALUE_TEXT_ALIGNEMENT;
+    
     static const std::string THEME_GRID;
     
     // THEME . GENERAL section
@@ -111,6 +128,8 @@ public:
     static const std::string GAME_LIST_X;
     static const std::string GAME_LIST_Y;
     static const std::string GAME_LIST_W;
+    static const std::string GAME_LIST_TEXT_ITEM_OFFSET_X;
+    static const std::string GAME_LIST_TEXT_ITEM_OFFSET_Y;
     static const std::string GAME_LIST_BG_ITEM;
     static const std::string GAME_LIST_BG_ITEM_SELECTED;
     static const std::string GAME_LIST_BG_ITEM_W;
@@ -124,10 +143,12 @@ public:
     static const std::string TEXT2_Y;
     static const std::string TEXT2_ALIGNMENT;
     static const std::string THEME_FONT;
-    static const std::string ICON_SCALE;
+
     //battery
     static const std::string BATT_X;
     static const std::string BATT_Y;
+    static const std::string BATT_W;
+    static const std::string BATT_H;
     static const std::string BATT_1;
     static const std::string BATT_2;
     static const std::string BATT_3;
@@ -137,6 +158,8 @@ public:
 
     //favorite
     static const std::string FAVORITE_INDICATOR;
+    static const std::string FAVORITE_INDICATOR_W;
+    static const std::string FAVORITE_INDICATOR_H;
     /////////
 
     //settings
@@ -168,6 +191,29 @@ public:
     static const std::string THEME_GRID_IMG_SYSTEM_Y;
     static const std::string THEME_GRID_TEXT_SYSTEM_X;
     static const std::string THEME_GRID_TEXT_SYSTEM_Y;
+
+    
+    static const std::string SECTION_GRID_COL_COUNT;
+    static const std::string SECTION_GRID_ROW_COUNT;
+    static const std::string SECTION_GRID_TEXT_SYSTEM_COLOR;
+    static const std::string SECTION_GRID_TEXT_SYSTEM_FONT_PATH;
+    static const std::string SECTION_GRID_TEXT_SYSTEM_FONT_SIZE;
+    static const std::string SECTION_GRID_TEXT_SYSTEM_COLOR_SELECTED;
+    static const std::string SECTION_GRID_IMG_SYSTEM_W;
+    static const std::string SECTION_GRID_IMG_SYSTEM_H;
+    static const std::string SECTION_GRID_IMG_SYSTEM_START_X;
+    static const std::string SECTION_GRID_IMG_SYSTEM_START_Y;
+    static const std::string SECTION_GRID_IMG_SYSTEM_INCREMENT_COL;
+    static const std::string SECTION_GRID_IMG_SYSTEM_INCREMENT_ROW;
+    static const std::string SECTION_GRID_IMG_BG;
+    static const std::string SECTION_GRID_IMG_BACKGROUND;
+    static const std::string SECTION_GRID_IMG_BG_SELECTED;
+    static const std::string SECTION_GRID_IMG_BG_W;
+    static const std::string SECTION_GRID_IMG_BG_H;
+    static const std::string SECTION_GRID_IMG_SYSTEM_X;
+    static const std::string SECTION_GRID_IMG_SYSTEM_Y;
+    static const std::string SECTION_GRID_TEXT_SYSTEM_X;
+    static const std::string SECTION_GRID_TEXT_SYSTEM_Y;
     
 
     // <SECTION>.INI
@@ -191,6 +237,7 @@ public:
     static const std::string CURRENT_SECTION_INDEX;
     static const std::string CURRENT_SYSTEM_INDEX;
     static const std::string CURRENT_ROM_INDEX;
+    static const std::string CURRENT_CATEGORY_INDEX;
     static const std::string LAUNCHER_CALLBACK;
 
 
@@ -200,6 +247,8 @@ public:
     void set(const std::string& id, const std::string& value);
 
     std::string get(const std::string& id) const;
+    // Same as get() but returns defaultValue instead of throwing when the key is missing
+    std::string getOrDefault(const std::string& id, const std::string& defaultValue) const;
     bool getBool(const std::string& id) const;
     int getInt(const std::string& id) const;
 
