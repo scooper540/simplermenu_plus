@@ -234,6 +234,7 @@ public:
     // Savestate.json
     //////////
     static const std::string CURRENT_MENU_LEVEL;
+    static const std::string PREVIOUS_MENU_LEVEL;
     static const std::string CURRENT_SECTION_INDEX;
     static const std::string CURRENT_SYSTEM_INDEX;
     static const std::string CURRENT_ROM_INDEX;

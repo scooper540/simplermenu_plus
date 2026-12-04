@@ -211,6 +211,7 @@ const std::string Configuration::CONSOLE_ALIAS_FILE = std::string(".aliasFile");
 // Savestate.json
 //////////
 const std::string Configuration::CURRENT_MENU_LEVEL = std::string("currentMenuLevel");
+const std::string Configuration::PREVIOUS_MENU_LEVEL = std::string("previousMenuLevel");
 const std::string Configuration::CURRENT_SECTION_INDEX = std::string("currentSectionIndex");
 const std::string Configuration::CURRENT_SYSTEM_INDEX = std::string("currentSystemIndex");
 const std::string Configuration::CURRENT_ROM_INDEX = std::string("currentRomIndex");
@@ -332,6 +333,11 @@ State Configuration::loadState() {
             "Error loading state: invalid currentMenuLevel value: " 
             + currentMenuLevelStr);
     }
+    // BACK from the ROM list goes to the sections or to the systems.
+    // Missing in state files written by older versions: systems by default.
+    state.previousMenuLevel =
+        statePt.get<std::string>(Configuration::PREVIOUS_MENU_LEVEL, "MENU_SYSTEM") == "MENU_SECTION"
+            ? MenuLevel::MENU_SECTION : MenuLevel::MENU_SYSTEM;
     state.currentSectionIndex = statePt.get<int>(Configuration::CURRENT_SECTION_INDEX);
     state.currentSystemIndex = statePt.get<int>(Configuration::CURRENT_SYSTEM_INDEX);
     state.currentRomIndex = statePt.get<int>(Configuration::CURRENT_ROM_INDEX);
@@ -378,6 +384,8 @@ void Configuration::saveState(const State& state) {
         }
     
         statePt.put(Configuration::CURRENT_MENU_LEVEL, currentMenuLevelStr);
+        statePt.put(Configuration::PREVIOUS_MENU_LEVEL,
+            state.previousMenuLevel == MenuLevel::MENU_SECTION ? "MENU_SECTION" : "MENU_SYSTEM");
         statePt.put(Configuration::CURRENT_SECTION_INDEX, state.currentSectionIndex);
         statePt.put(Configuration::CURRENT_SYSTEM_INDEX, state.currentSystemIndex);
         statePt.put(Configuration::CURRENT_ROM_INDEX, state.currentRomIndex);
