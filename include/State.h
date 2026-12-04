@@ -12,11 +12,11 @@ enum MenuLevel {
 };
 
 struct State {
-    MenuLevel currentMenuLevel;
-    MenuLevel previousMenuLevel;
-    int currentSectionIndex;
-    int currentSystemIndex;
-    int currentRomIndex;
-    int currentFilterCategory;
-    bool launcherCallback;
+    MenuLevel currentMenuLevel = MENU_SYSTEM;
+    MenuLevel previousMenuLevel = MENU_SYSTEM; // where BACK goes from the ROM list
+    int currentSectionIndex = 0;
+    int currentSystemIndex = 0;
+    int currentRomIndex = 0;
+    int currentFilterCategory = 0;
+    bool launcherCallback = false;
 };
