@@ -212,6 +212,7 @@ const std::string Configuration::CONSOLE_ALIAS_FILE = std::string(".aliasFile");
 //////////
 const std::string Configuration::CURRENT_MENU_LEVEL = std::string("currentMenuLevel");
 const std::string Configuration::PREVIOUS_MENU_LEVEL = std::string("previousMenuLevel");
+const std::string Configuration::MENU_SOURCE = std::string("menuSource");
 const std::string Configuration::CURRENT_SECTION_INDEX = std::string("currentSectionIndex");
 const std::string Configuration::CURRENT_SYSTEM_INDEX = std::string("currentSystemIndex");
 const std::string Configuration::CURRENT_ROM_INDEX = std::string("currentRomIndex");
@@ -343,6 +344,7 @@ State Configuration::loadState() {
     state.currentRomIndex = statePt.get<int>(Configuration::CURRENT_ROM_INDEX);
     state.currentFilterCategory = statePt.get<int>(Configuration::CURRENT_CATEGORY_INDEX);
     state.launcherCallback = statePt.get<bool>(Configuration::LAUNCHER_CALLBACK);
+    state.menuSource = statePt.get<std::string>(Configuration::MENU_SOURCE, "");
 
     std::cout << stateFilepath << " load.\n";
 
@@ -391,6 +393,7 @@ void Configuration::saveState(const State& state) {
         statePt.put(Configuration::CURRENT_ROM_INDEX, state.currentRomIndex);
         statePt.put(Configuration::CURRENT_CATEGORY_INDEX, state.currentFilterCategory);
         statePt.put(Configuration::LAUNCHER_CALLBACK, state.launcherCallback);
+        statePt.put(Configuration::MENU_SOURCE, state.menuSource);
     
         boost::property_tree::json_parser::write_json(stateFilepath, statePt);
     

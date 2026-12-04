@@ -144,7 +144,9 @@ Application::Application(const std::string& szBasePath, const std::string& szSta
     );
     sectionManager.load(cfg.get(Configuration::HOME_PATH) + "sections.json");
 
-    populateMenu(menu);
+    // same list as before the restart (favorites, history, category...)
+    loadMenuSource(state.menuSource);
+    checkMenuIndexes();
 
     theme.loadTheme(cfg.get(Configuration::HOME_PATH), cfg.get(Configuration::THEME_PATH), cfg.get(Configuration::THEME));
     
@@ -354,27 +356,7 @@ void Application::handleCommand(ControlMap cmd) {
                     case SectionActionType::ROMLIST:
                     {
                         //virtual systems favorites and history
-                        menu = Menu();
-                        if(act.param == "Favorites")
-                        {
-                            System favSystem("Favorites");
-                            for (const auto& f : favManager.getFavorites()) {
-                                favSystem.addRom(Rom(f.rom, f.path, f.system));
-                            }
-                            if (!favManager.getFavorites().empty())
-                                menu.addSystem(favSystem);
-                            
-                        }
-                        else if(act.param == "History")
-                        {
-                            System histSystem("History");
-                            for (const auto& h : favManager.getHistory()) {
-                                histSystem.addRom(Rom(h.rom, h.path, h.system));
-                            }
-                            if (!favManager.getHistory().empty())
-                                menu.addSystem(histSystem);
-                        }
-                        
+                        loadMenuSource(act.param);
                         int iSystemIndex = menu.getSystemIndexByName(act.param);
                         if(iSystemIndex == -1) break;
                         state.currentMenuLevel = MenuLevel::MENU_ROM;
@@ -384,10 +366,7 @@ void Application::handleCommand(ControlMap cmd) {
                         break;
                     }
                     case SectionActionType::SYSTEMS:
-                        if(act.param != "")
-                            populateMenu(menu, act.param);
-                        else
-                            populateMenu(menu);
+                        loadMenuSource(act.param.empty() ? "" : "CATEGORY:" + act.param);
                         state.currentSystemIndex = 0;
                         state.currentMenuLevel = MenuLevel::MENU_SYSTEM;
                         state.previousMenuLevel = MenuLevel::MENU_SECTION;
@@ -600,12 +579,14 @@ void Application::handleCommand(ControlMap cmd) {
                 int currentRomIndex = state.currentRomIndex;
                 const Rom& rom = menu.getSystems()[state.currentSystemIndex].getRoms()[state.currentRomIndex];
                 const std::string sysName = menu.getSystems()[state.currentSystemIndex].getTitle();
-                favManager.toggleFavorite(sysName, rom.getTitle(), rom.getPath());
-                //redo menu generation
-                menu = Menu();
-                populateMenu(menu);
+                // from the favorites/history, keep the real system of the ROM
+                favManager.toggleFavorite(rom.getOriginalSystem().empty() ? sysName : rom.getOriginalSystem(),
+                                          rom.getTitle(), rom.getPath());
+                //redo menu generation, with the same list
+                loadMenuSource(state.menuSource);
                 state.currentRomIndex = currentRomIndex;
                 state.currentSystemIndex = menu.getSystemIndexByName(sysName);
+                checkMenuIndexes(); // the last favorite may have been removed
                 folderEntriesDirty = true;
                 //renderComponent.resetValues();
             }
@@ -621,6 +602,7 @@ void Application::handleCommand(ControlMap cmd) {
         case APP_SETTINGS:
             if (cmd == CMD_BACK) { // ESC
                 state = cfg.loadState();
+                checkMenuIndexes(); // the caches may have been updated
                 renderComponent.resetValues();
             } else if (cmd == CMD_UP) { // UP
                 if (currentSettingsIndex > 0) currentSettingsIndex--;
@@ -644,9 +626,9 @@ void Application::handleCommand(ControlMap cmd) {
         case FILTER_SYSTEM_SETTINGS:
             if (cmd == CMD_BACK) { // ESC
                 if(currentCategory == 0) //all -> no filter
-                    populateMenu(menu);
+                    loadMenuSource("");
                 else
-                    populateMenu(menu, lstUniqueCategories.at(currentCategory));
+                    loadMenuSource("CATEGORY:" + lstUniqueCategories.at(currentCategory));
                 state.currentSystemIndex = 0;
                 state.currentMenuLevel = MenuLevel::MENU_SYSTEM;
                 state.previousMenuLevel = MenuLevel::MENU_SECTION;
@@ -1378,6 +1360,8 @@ void Application::checkAutorun() {
 void Application::launchRom(const std::string& systemName, const std::string& romName, const std::string& romPath) {
     // Save application state first and mark it as a launcher callback
     state.launcherCallback = true;
+    if (state.menuSource == "History")
+        state.currentRomIndex = 0; // the launched ROM moves to the top of the history
     cfg.saveState(state);
 
     //add to history
@@ -1527,8 +1511,7 @@ void Application::settingsChanged(const std::string& key, const std::string& val
     else if(isApplicationStarted && key == Configuration::UPDATE_CACHES) //renew the cache
     {
         loadCache(true);
-        menu = Menu();
-        populateMenu(menu);
+        loadMenuSource(state.menuSource);
         return;
     }
     if(isApplicationStarted)
@@ -1641,6 +1624,52 @@ std::vector<CachedMenuItem> Application::populateCache() {
     }
 
     return allCachedItems;
+}
+
+void Application::loadMenuSource(const std::string& source)
+{
+    const std::string categoryPrefix = "CATEGORY:";
+    state.menuSource = source;
+
+    if (source == "Favorites" || source == "History") {
+        // virtual systems, left out of the menu when empty
+        System system(source);
+        if (source == "Favorites") {
+            for (const auto& f : favManager.getFavorites())
+                system.addRom(Rom(f.rom, f.path, f.system));
+        } else {
+            for (const auto& h : favManager.getHistory())
+                system.addRom(Rom(h.rom, h.path, h.system));
+        }
+        menu = Menu();
+        if (!system.getRoms().empty())
+            menu.addSystem(system);
+    } else if (source.compare(0, categoryPrefix.size(), categoryPrefix) == 0) {
+        std::string category = source.substr(categoryPrefix.size());
+        populateMenu(menu, category);
+    } else {
+        state.menuSource.clear();
+        populateMenu(menu);
+    }
+}
+
+void Application::checkMenuIndexes()
+{
+    int nbSystems = menu.getSystems().size();
+    if (nbSystems == 0) {
+        // nothing to display in this list: back to the sections
+        state.currentMenuLevel = MENU_SECTION;
+        state.currentSystemIndex = 0;
+        state.currentRomIndex = 0;
+        renderComponent.resetValues();
+        return;
+    }
+    if (state.currentSystemIndex < 0 || state.currentSystemIndex >= nbSystems) {
+        state.currentSystemIndex = 0;
+        state.currentRomIndex = 0;
+    }
+    int nbRoms = menu.getSystems()[state.currentSystemIndex].getRoms().size();
+    state.currentRomIndex = std::max(0, std::min(state.currentRomIndex, nbRoms - 1));
 }
 
 void Application::populateMenu(Menu& menu) 

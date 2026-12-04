@@ -143,6 +143,10 @@ private:
     
     void populateMenu(Menu& menu, std::string& category);
     void populateMenu(Menu& menu);
+    // Fill the menu from a State::menuSource and remember it in the state
+    void loadMenuSource(const std::string& source);
+    // Keep the state indexes inside the current menu
+    void checkMenuIndexes();
 
 public:
     Application();

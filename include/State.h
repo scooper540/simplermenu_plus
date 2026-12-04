@@ -1,3 +1,5 @@
+#include <string>
+
 enum MenuLevel {
     MENU_SECTION,
     MENU_SYSTEM,
@@ -19,4 +21,7 @@ struct State {
     int currentRomIndex = 0;
     int currentFilterCategory = 0;
     bool launcherCallback = false;
+    // List held by the menu, the indexes above are relative to it:
+    // "" = all systems, "Favorites", "History" or "CATEGORY:<name>"
+    std::string menuSource;
 };
