@@ -21,6 +21,9 @@ private:
     TTF_Font* font;
     TTF_Font* settingsFont = nullptr;
     TTF_Font* titleFont = nullptr;
+    TTF_Font* batteryPercentFont = nullptr;
+    int batteryPercent = -1;
+    Uint32 batteryPercentTimer = 0;
 
     Configuration& cfg;
     Theme& theme;
@@ -405,6 +408,8 @@ public:
     void loadThumbnail(const std::string& romPath);
     void printFPS(int fps);
     void printBattery();
+    // Battery percentage in big characters, at the bottom of the screen (charging screen)
+    void drawBatteryPercent();
     void loadAliases();
     void drawMessage(const std::string& msg);
     void drawHelp();

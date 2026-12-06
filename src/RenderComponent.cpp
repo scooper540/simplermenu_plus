@@ -48,6 +48,8 @@ RenderComponent::~RenderComponent() {
     }
     if(titleFont)
         TTF_CloseFont(titleFont);
+    if(batteryPercentFont)
+        TTF_CloseFont(batteryPercentFont);
     if(settingsFont)
         TTF_CloseFont(settingsFont);
     // Implementation
@@ -1107,6 +1109,37 @@ void RenderComponent::update() {
         std::cerr << "SDL_Flip failed: " << SDL_GetError() << std::endl;
         return;  // or handle the error as appropriate
     }
+}
+
+void RenderComponent::drawBatteryPercent() {
+    // refreshed every 5 seconds: the level goes up while charging
+    Uint32 now = SDL_GetTicks();
+    if (batteryPercent < 0 || now - batteryPercentTimer >= 5000) {
+        batteryPercentTimer = now;
+        int level;
+        std::ifstream capFile("/sys/class/power_supply/battery/capacity");
+        if (capFile >> level)
+            batteryPercent = std::max(0, std::min(100, level));
+    }
+    if (batteryPercent < 0)
+        return; // no battery information
+
+    if (batteryPercentFont == nullptr) {
+        std::string fontPath = cfg.getThemePath() + theme.getValue(Configuration::THEME_FONT);
+        batteryPercentFont = TTF_OpenFont(fontPath.c_str(), std::max(16, screen->h / 8));
+    }
+    if (batteryPercentFont == nullptr)
+        return;
+    std::string text = std::to_string(batteryPercent) + "%";
+    Sint16 x = screen->w / 2;
+    Sint16 y = screen->h - screen->h / 8;
+    int outline = std::max(1, screen->h / 240);
+    // black outline to stay readable over any charging image
+    for (int dx = -outline; dx <= outline; dx += outline)
+        for (int dy = -outline; dy <= outline; dy += outline)
+            if (dx || dy)
+                renderText(text, batteryPercentFont, x + dx, y + dy, {0, 0, 0}, 1);
+    renderText(text, batteryPercentFont, x, y, {255, 255, 255}, 1);
 }
 
 void RenderComponent::printBattery() {

@@ -8,6 +8,7 @@
 #include <iostream>
 #include <algorithm>
 #include <fstream>
+#include <sstream>
 #include <boost/property_tree/ptree.hpp>
 #include <boost/property_tree/json_parser.hpp>
 #include <boost/property_tree/ini_parser.hpp>
@@ -19,6 +20,8 @@
 #include "Exception.h"
 #include "platform.h"
 #include "SectionManager.h"
+
+static void setCpuGovernor(const std::string& governor);
 
 #define SCREEN_TIMEOUT_MS 60000 // 60s
 #define CHARGING_SCREEN_TIMEOUT_MS 10000 // 10s on the charging screen
@@ -186,6 +189,7 @@ void Application::drawCurrentState() {
     if (isChargingScreen) {
         if (!renderComponent.drawFullScreenImage(cfg.getThemePath() + "charging.png"))
             renderComponent.drawMessage(tr("charging", "Charging...") + "\n\n" + tr("chargingHint", "Press START to continue"));
+        renderComponent.drawBatteryPercent();
         return; // battery level is drawn over by the main loop
     }
     if (isHelpDisplayed) {
@@ -424,6 +428,8 @@ void Application::handleCommand(ControlMap cmd) {
                      state.currentSectionIndex = nbSections-1;
                 }
             }
+            // keep the selected section / opened list if the menu restarts
+            cfg.saveState(state);
             break;
         }
         case MenuLevel::MENU_SYSTEM:
@@ -747,7 +753,9 @@ bool Application::isInteger(const std::string &s) {
 void Application::run() {
     isApplicationStarted = true;
     // Charger plugged at boot: charging screen first, autorun is done when leaving it
-    if (!checkChargingScreen())
+    // menu governor, also restores it after a game that used another one
+    setCpuGovernor("interactive");
+    if (!checkChargingScreen())  // powersave while the charging screen is displayed
         checkAutorun();
     bool isRunning = true;
     SDL_Event event;
@@ -1292,6 +1300,22 @@ void Application::launchRom() {
 }
 
 // Charging screen, once per boot (same /tmp marker logic as the autorun)
+// Set the CPU governor if the kernel supports it
+static void setCpuGovernor(const std::string& governor) {
+    std::string available;
+    std::getline(std::ifstream(SYS_CPU_AVAILABLE_GOVERNORS), available);
+    std::istringstream list(available);
+    std::string name;
+    while (list >> name) {
+        if (name == governor) {
+            std::ofstream(SYS_CPU_GOVERNOR) << governor;
+            std::cout << "CPU governor: " << governor << std::endl;
+            return;
+        }
+    }
+    std::cerr << "CPU governor not available: " << governor << " (" << available << ")" << std::endl;
+}
+
 bool Application::checkChargingScreen() {
     const char* marker = "/tmp/simplermenu_charging.done";
     if (boost::filesystem::exists(marker))
@@ -1309,26 +1333,14 @@ bool Application::checkChargingScreen() {
     std::cout << "Charger plugged at boot (" << status << "): charging screen" << std::endl;
     isChargingScreen = true;
 
-    // Lower the power state: powersave CPU governor if available
-    std::ifstream govFile(SYS_CPU_GOVERNOR);
-    std::string available;
-    std::getline(std::ifstream(SYS_CPU_AVAILABLE_GOVERNORS), available);
-    if ((govFile >> savedCpuGovernor) && available.find("powersave") != std::string::npos) {
-        std::ofstream(SYS_CPU_GOVERNOR) << "powersave";
-        std::cout << "CPU governor: " << savedCpuGovernor << " -> powersave" << std::endl;
-    } else {
-        savedCpuGovernor.clear();
-    }
+    // Lower the power state while charging
+    setCpuGovernor("powersave");
     return true;
 }
 
 void Application::exitChargingScreen() {
     isChargingScreen = false;
-    if (!savedCpuGovernor.empty()) {
-        std::ofstream(SYS_CPU_GOVERNOR) << savedCpuGovernor;
-        std::cout << "CPU governor restored: " << savedCpuGovernor << std::endl;
-        savedCpuGovernor.clear();
-    }
+    setCpuGovernor("interactive"); // back to the menu governor
     isButtonHeld = false; // START must not repeat in the menu
     renderComponent.freeFullScreenImage();
     renderComponent.resetValues();
@@ -1396,15 +1408,7 @@ void Application::launchRom(const std::string& systemName, const std::string& ro
         std::cout << opt->envName << "=" << value << std::endl;
     }
     // CPU governor applied directly, if supported by the kernel
-    {
-        std::string governor = RomSettings::resolveOptionValue(cache, cfg, RomSettings::governorOption(), systemName, romName);
-        std::string available;
-        std::getline(std::ifstream(SYS_CPU_AVAILABLE_GOVERNORS), available);
-        if (available.find(governor) != std::string::npos)
-            std::ofstream(SYS_CPU_GOVERNOR) << governor;
-        else
-            std::cerr << "CPU governor not available: " << governor << " (" << available << ")" << std::endl;
-    }
+    setCpuGovernor(RomSettings::resolveOptionValue(cache, cfg, RomSettings::governorOption(), systemName, romName));
 
     pid_t pid = fork();
     if (pid == 0) {

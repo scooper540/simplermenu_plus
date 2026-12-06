@@ -76,7 +76,7 @@ private:
     std::string pendingCoreOverridePath;
     std::string pendingCoreOverrideValue;
 
-    bool isButtonHeld;
+    bool isButtonHeld = false;
     bool isApplicationStarted;
     bool isHelpDisplayed = false; // fullscreen help image shown, closed with START
 
@@ -168,7 +168,6 @@ public:
     // Charging screen: shown at boot when the charger is plugged, until START is pressed.
     // The screen is turned off quickly and the CPU governor set to powersave meanwhile.
     bool isChargingScreen = false;
-    std::string savedCpuGovernor;          // restored when leaving the charging screen
     bool checkChargingScreen();
     void exitChargingScreen();
 
