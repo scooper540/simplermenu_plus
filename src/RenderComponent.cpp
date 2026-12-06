@@ -731,7 +731,9 @@ void RenderComponent::drawMessage(const std::string& msg)
 }
 void RenderComponent::drawHelp()
 {
-    drawFullScreenImage(cfg.getThemePath() + "help.png");
+    std::string helpFile = cfg.getThemePath() + theme.getValue(Configuration::HELP_FILE);
+
+    drawFullScreenImage(helpFile);
 }
 
 // Draw an image stretched to the whole screen.
