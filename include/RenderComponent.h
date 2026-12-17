@@ -18,7 +18,7 @@
 class RenderComponent {
 private:
     SDL_Surface* screen;
-    TTF_Font* font;
+    TTF_Font* font = nullptr;
     TTF_Font* settingsFont = nullptr;
     TTF_Font* titleFont = nullptr;
     TTF_Font* batteryPercentFont = nullptr;
@@ -366,6 +366,31 @@ public:
         thumbnail = nullptr;
     }
 
+    void loadMainFont() {
+        std::string fontpath = cfg.getThemePath() + theme.getValue(Configuration::THEME_FONT);
+        TTF_Font* newFont = TTF_OpenFont(fontpath.c_str(),theme.getIntValue("GENERAL.font_size"));
+        if (!newFont) {
+            // keep the previous font, if any
+            std::cerr << "Failed to load font " << fontpath << ": " << TTF_GetError() << std::endl;
+            return;
+        }
+        if (font)
+            TTF_CloseFont(font);
+        font = newFont;
+        TTF_SetFontHinting(font, TTF_HINTING_NORMAL);  // or TTF_HINTING_LIGHT, TTF_HINTING_MONO, TTF_HINTING_NONE
+        TTF_SetFontKerning(font, 1); // 1 to enable, 0 to disable
+    }
+
+    // Theme changed: drop what was cached from the previous one.
+    // Everything except the main font is reloaded on the next draw.
+    void reloadThemeResources() {
+        loadMainFont();
+        if (settingsFont) { TTF_CloseFont(settingsFont); settingsFont = nullptr; }
+        if (titleFont) { TTF_CloseFont(titleFont); titleFont = nullptr; }
+        if (batteryPercentFont) { TTF_CloseFont(batteryPercentFont); batteryPercentFont = nullptr; }
+        if (favoritePicture) { SDL_FreeSurface(favoritePicture); favoritePicture = nullptr; }
+    }
+
     void initialize() {
 
         screen = SDL_SetVideoMode(screenWidth, screenHeight,
@@ -387,10 +412,7 @@ public:
             SDL_Quit();
             exit(1);
         }
-        std::string fontpath = cfg.getThemePath() + theme.getValue(Configuration::THEME_FONT);
-        font = TTF_OpenFont(fontpath.c_str(),theme.getIntValue("GENERAL.font_size"));
-        TTF_SetFontHinting(font, TTF_HINTING_NORMAL);  // or TTF_HINTING_LIGHT, TTF_HINTING_MONO, TTF_HINTING_NONE
-        TTF_SetFontKerning(font, 1); // 1 to enable, 0 to disable
+        loadMainFont();
 
         // Enable keyboard repeat (only for keys, not for buttons)
         SDL_EnableKeyRepeat(SDL_DEFAULT_REPEAT_DELAY, SDL_DEFAULT_REPEAT_INTERVAL);

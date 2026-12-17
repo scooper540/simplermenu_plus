@@ -170,6 +170,11 @@ public:
     bool isChargingScreen = false;
     bool checkChargingScreen();
     void exitChargingScreen();
+    // Charger unplugged while on the charging screen: switch the console off
+    Uint32 chargerCheckTimer = 0;
+    int chargerUnpluggedCount = 0;
+    void checkChargerUnplugged();
+    void shutdownConsole();
 
     bool isInteger(const std::string &s);
 

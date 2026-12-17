@@ -1002,6 +1002,15 @@ void RenderComponent::loadThumbnail(const std::string& romPath)
     int thumbnailWidth = theme.getIntValue(Configuration::ART_MAX_W);
     int thumbnailHeight = theme.getIntValue(Configuration::ART_MAX_H);
     bool bScaleNeeded = cfg.get(Configuration::THUMBNAIL_TYPE) == "scaled";
+    // "original": native size, but reduced (ratio kept) to fit in art_max_w x art_max_h
+    if (!bScaleNeeded && thumbnailWidth > 0 && thumbnailHeight > 0 &&
+        (tmpThumbnail->w > thumbnailWidth || tmpThumbnail->h > thumbnailHeight))
+    {
+        float ratio = std::min((float)thumbnailWidth / tmpThumbnail->w, (float)thumbnailHeight / tmpThumbnail->h);
+        thumbnailWidth = std::max(1, (int)(tmpThumbnail->w * ratio + 0.5f));
+        thumbnailHeight = std::max(1, (int)(tmpThumbnail->h * ratio + 0.5f));
+        bScaleNeeded = true;
+    }
     // Check if the thumbnail needs to be resized
     if (bScaleNeeded) 
     {

@@ -25,6 +25,8 @@ static void setCpuGovernor(const std::string& governor);
 
 #define SCREEN_TIMEOUT_MS 60000 // 60s
 #define CHARGING_SCREEN_TIMEOUT_MS 10000 // 10s on the charging screen
+#define CHARGER_CHECK_INTERVAL_MS 1000 // charger status polling on the charging screen
+#define CHARGER_UNPLUGGED_CHECKS 3 // consecutive "unplugged" reads before switching off
 
 #ifdef POWKIDDY
 Application::Application() : Application(".", "./.state") {}
@@ -840,6 +842,9 @@ void Application::run() {
             frameCount = 0;
             fpsTimer = SDL_GetTicks();
         }
+        // also done when the screen is off, so before the "continue" below
+        if (isChargingScreen)
+            checkChargerUnplugged();
         Uint32 screenTimeout = isChargingScreen ? CHARGING_SCREEN_TIMEOUT_MS : SCREEN_TIMEOUT_MS;
         if (!screenOff && SDL_GetTicks() - lastInputTime > screenTimeout) 
         {
@@ -1316,6 +1321,11 @@ static void setCpuGovernor(const std::string& governor) {
     std::cerr << "CPU governor not available: " << governor << " (" << available << ")" << std::endl;
 }
 
+// "Full" = charger plugged and battery already full
+static bool isChargerStatus(const std::string& status) {
+    return status == "Charging" || status == "Full";
+}
+
 bool Application::checkChargingScreen() {
     const char* marker = "/tmp/simplermenu_charging.done";
     if (boost::filesystem::exists(marker))
@@ -1326,8 +1336,7 @@ bool Application::checkChargingScreen() {
     std::ifstream statusFile(SYS_BATTERY_STATUS);
     if (!(statusFile >> status))
         return false;
-    // "Full" = charger plugged and battery already full
-    if (status != "Charging" && status != "Full")
+    if (!isChargerStatus(status))
         return false;
 
     std::cout << "Charger plugged at boot (" << status << "): charging screen" << std::endl;
@@ -1336,6 +1345,33 @@ bool Application::checkChargingScreen() {
     // Lower the power state while charging
     setCpuGovernor("powersave");
     return true;
+}
+
+// Only called on the charging screen. The status must be "unplugged" several times
+// in a row: a bad contact or a transient status must not switch the console off.
+void Application::checkChargerUnplugged() {
+    Uint32 now = SDL_GetTicks();
+    if (now - chargerCheckTimer < CHARGER_CHECK_INTERVAL_MS)
+        return;
+    chargerCheckTimer = now;
+
+    std::string status;
+    std::ifstream statusFile(SYS_BATTERY_STATUS);
+    if (!(statusFile >> status) || status == "Unknown" || isChargerStatus(status)) {
+        chargerUnpluggedCount = 0;
+        return;
+    }
+    if (++chargerUnpluggedCount < CHARGER_UNPLUGGED_CHECKS)
+        return;
+
+    std::cout << "Charger unplugged (" << status << ") on the charging screen: shutdown" << std::endl;
+    shutdownConsole();
+}
+
+void Application::shutdownConsole() {
+    SDL_Quit();
+    execlp("shutdown.sh", "shutdown.sh", NULL);
+    exit(0);
 }
 
 void Application::exitChargingScreen() {
@@ -1440,9 +1476,7 @@ void Application::settingsChanged(const std::string& key, const std::string& val
     }
     else if (key == Configuration::QUIT) {
         if(value != "INTERNAL") {
-            SDL_Quit();
-            execlp("shutdown.sh", "shutdown.sh", NULL);
-            exit(0);
+            shutdownConsole();
         }
     }
     else if(isApplicationStarted && key == Configuration::HELP)
@@ -1522,6 +1556,9 @@ void Application::settingsChanged(const std::string& key, const std::string& val
     {
         cfg.set(key, value);
         cfg.saveConfigIni();
+        // after cfg.set(): the font paths are built from the theme stored in cfg
+        if (key == Configuration::THEME)
+            renderComponent.reloadThemeResources();
     }
 }
 
