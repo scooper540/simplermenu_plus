@@ -50,6 +50,10 @@ RenderComponent::~RenderComponent() {
         TTF_CloseFont(titleFont);
     if(batteryPercentFont)
         TTF_CloseFont(batteryPercentFont);
+    if(romListBg)
+        SDL_FreeSurface(romListBg);
+    if(romListBgSel)
+        SDL_FreeSurface(romListBgSel);
     if(settingsFont)
         TTF_CloseFont(settingsFont);
     // Implementation
@@ -411,32 +415,26 @@ void RenderComponent::drawRomList(const std::string& systemName, const std::vect
     int startIndex = currentPage * itemsPerPage;
     int endIndex = std::min<int>(startIndex + itemsPerPage, romData.size());
 
-    SDL_Surface* bg = nullptr, *bg_sel = nullptr;
     //get background item non selected and selected if exsting
-    std::string bg_item = theme.getValue(Configuration::GAME_LIST_BG_ITEM);
-    std::string bg_item_selected = theme.getValue(Configuration::GAME_LIST_BG_ITEM_SELECTED);
-    if(bg_item != "NOT FOUND")
-    {
-        bg_item = cfg.getThemePath() + bg_item;
-        bg = IMG_Load(bg_item.c_str());
-        if(bg)
-        {
-            int bg_w = theme.getIntValue(Configuration::GAME_LIST_BG_ITEM_W);
-            int bg_h = theme.getIntValue(Configuration::GAME_LIST_BG_ITEM_H);
-            bg = resizeImg(bg, bg_w, bg_h);
-        }
-    }
-    if(bg_item_selected != "NOT FOUND")
-    {
-        bg_item_selected = cfg.getThemePath() + bg_item_selected;
-        bg_sel = IMG_Load(bg_item_selected.c_str());
-        if(bg_sel)
-        {
-            int bg_w = theme.getIntValue(Configuration::GAME_LIST_BG_ITEM_W);
-            int bg_h = theme.getIntValue(Configuration::GAME_LIST_BG_ITEM_H);
-            bg_sel = resizeImg(bg_sel, bg_w, bg_h);
-        }
-    }
+    // (loaded again only when the theme path changes, not at each frame)
+    auto loadItemBg = [&](const std::string& key, std::string& lastPath, SDL_Surface*& surface) {
+        std::string item = theme.getValue(key);
+        std::string path = (item == "NOT FOUND") ? "" : cfg.getThemePath() + item;
+        if (path == lastPath)
+            return;
+        lastPath = path;
+        if (surface) { SDL_FreeSurface(surface); surface = nullptr; }
+        if (path.empty())
+            return;
+        surface = IMG_Load(path.c_str());
+        if (surface)
+            surface = resizeImg(surface, theme.getIntValue(Configuration::GAME_LIST_BG_ITEM_W),
+                                         theme.getIntValue(Configuration::GAME_LIST_BG_ITEM_H));
+    };
+    loadItemBg(Configuration::GAME_LIST_BG_ITEM, romListBgPath, romListBg);
+    loadItemBg(Configuration::GAME_LIST_BG_ITEM_SELECTED, romListBgSelPath, romListBgSel);
+    SDL_Surface* bg = romListBg;
+    SDL_Surface* bg_sel = romListBgSel;
     // for (int i = 0; i < theme.getIntValue(Configuration::ITEMS); i++) {
     for (int i = startIndex; i < endIndex; i++) {
         SDL_Color color = (i == currentRomIndex) ? 
@@ -462,18 +460,27 @@ void RenderComponent::drawRomList(const std::string& systemName, const std::vect
                 SDL_BlitSurface(bg_sel, NULL, screen, &r);
             }
                 
-            if (i == currentRomIndex && SDL_GetTicks() - selectTime > SCROLL_TIMEOUT) {
-                if (scrollPixelPosition < titleWidth - clipWidth) {
-                    scrollPixelPosition += 1;  // Increment by 1 pixel. Adjust for faster scrolling.
-                    if (scrollPixelPosition == titleWidth - clipWidth) {
-                        // Record the time when scrolling completes
-                        scrollEndTime = SDL_GetTicks();
-                    }
-                } else if (SDL_GetTicks() - scrollEndTime > END_SCROLL_PAUSE) {
-                    // Reset the scroll position after the timeout period has elapsed
-                    scrollPixelPosition = 0;
-                    selectTime = SDL_GetTicks();
+            Uint32 now = SDL_GetTicks();
+            if (titleWidth <= clipWidth) {
+                // fits in the box: no scroll, no redraw needed
+            } else if (now - selectTime <= SCROLL_TIMEOUT) {
+                requestRedrawAt(selectTime + SCROLL_TIMEOUT + 1); // pause before scrolling
+            } else if (scrollPixelPosition < titleWidth - clipWidth) {
+                scrollPixelPosition += 1;  // Increment by 1 pixel. Adjust for faster scrolling.
+                if (scrollPixelPosition == titleWidth - clipWidth) {
+                    // Record the time when scrolling completes
+                    scrollEndTime = now;
+                    requestRedrawAt(scrollEndTime + END_SCROLL_PAUSE + 1);
+                } else {
+                    requestRedrawAt(now); // scrolling: next frame
                 }
+            } else if (now - scrollEndTime > END_SCROLL_PAUSE) {
+                // Reset the scroll position after the timeout period has elapsed
+                scrollPixelPosition = 0;
+                selectTime = now;
+                requestRedrawAt(selectTime + SCROLL_TIMEOUT + 1);
+            } else {
+                requestRedrawAt(scrollEndTime + END_SCROLL_PAUSE + 1); // pause at the end
             }
             SDL_Rect destRect = {static_cast<Sint16>(textStartX - scrollPixelPosition), textStartY, 0, 0};  // Adjust x position by scrollPixelPosition
             SDL_Rect clipRect = {textStartX, textStartY, clipWidth, static_cast<Uint16>(textSurface->h)}; // Ensure text doesn't spill over the intended area

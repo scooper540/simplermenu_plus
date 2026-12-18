@@ -774,6 +774,11 @@ void Application::run() {
     bool screenOff = false;
 
     Uint32 elapsed = now - frameStart;
+    // The screen is only redrawn after a key, for the animations (ROM title scroll)
+    // and once per second (battery...), not at each frame: much less CPU when idle
+    bool needRedraw = true;
+    Uint32 lastDrawTime = 0;
+    const Uint32 IDLE_REDRAW_MS = 1000;
     while (isRunning) {
         screenRefresh = cfg.getInt(Configuration::SCREEN_REFRESH);
         frameDelay = 1000 / screenRefresh;
@@ -807,6 +812,7 @@ void Application::run() {
                 case SDL_JOYAXISMOTION:
                 case SDL_JOYBUTTONDOWN:
                 case SDL_JOYHATMOTION:
+                    needRedraw = true;
                     if (screenOff) 
                     {
                         std::ofstream(SYS_BACKLIGHT_POWER) << "0";
@@ -832,6 +838,7 @@ void Application::run() {
         }
 
         if (isButtonHeld && SDL_GetTicks() > repeatStartTime) {
+            needRedraw = true;
             handleCommand(controlMapping.convertCommand(lastHeldEvent));
             repeatStartTime = SDL_GetTicks() + repeatInterval;
         }
@@ -851,11 +858,20 @@ void Application::run() {
             std::ofstream(SYS_BACKLIGHT_POWER) << "1";
             screenOff = true;
         }
-        if (screenOff && isChargingScreen) {
+        if (screenOff) {
             // nothing to display: don't draw, just poll the buttons a few times per second
             SDL_Delay(200);
+            needRedraw = true; // redraw when the screen comes back
             continue;
         }
+        now = SDL_GetTicks();
+        Uint32 animationTime = renderComponent.redrawTime();
+        if (!needRedraw && now - lastDrawTime < IDLE_REDRAW_MS
+                && (animationTime == 0 || now < animationTime))
+            continue;
+        needRedraw = false;
+        lastDrawTime = now;
+        renderComponent.clearRedrawTime(); // set again by the animations being drawn
         drawCurrentState();
 
         //renderComponent.printFPS(fps);

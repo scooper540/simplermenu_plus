@@ -44,6 +44,13 @@ private:
     std::string lastLoadedBackground;
     int lastRom = -1;
 
+    // Next time an animation needs a redraw (0 = none), see redrawTime()
+    Uint32 nextRedrawTime = 0;
+    void requestRedrawAt(Uint32 t) { if (nextRedrawTime == 0 || t < nextRedrawTime) nextRedrawTime = t; }
+    // ROM list item backgrounds, loaded once per path
+    std::string romListBgPath, romListBgSelPath;
+    SDL_Surface* romListBg = nullptr;
+    SDL_Surface* romListBgSel = nullptr;
     // Text scroll
     int scrollPixelPosition = 0;
     Uint32 scrollEndTime = 0;
@@ -356,6 +363,11 @@ public:
 
     RenderComponent(Configuration& cfg, Theme& theme, FavoritesManager& fav);
     ~RenderComponent(); // If needed
+
+    // Animations (title scroll): time of the next redraw they need, 0 = none.
+    // Cleared before each frame, set again by the drawing code.
+    Uint32 redrawTime() const { return nextRedrawTime; }
+    void clearRedrawTime() { nextRedrawTime = 0; }
 
     void resetValues() {
         lastLoadedBackground = "";
