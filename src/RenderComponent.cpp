@@ -459,7 +459,14 @@ void RenderComponent::drawRomList(const std::string& systemName, const std::vect
                 SDL_Rect r = {startX, startY, 0,0};
                 SDL_BlitSurface(bg_sel, NULL, screen, &r);
             }
-                
+            // another ROM selected: start its title from the beginning, after the pause
+            if (i != scrollRomIndex || alias != scrollTitle) {
+                scrollRomIndex = i;
+                scrollTitle = alias;
+                scrollPixelPosition = 0;
+                scrollEndTime = 0;
+                selectTime = SDL_GetTicks();
+            }
             Uint32 now = SDL_GetTicks();
             if (titleWidth <= clipWidth) {
                 // fits in the box: no scroll, no redraw needed

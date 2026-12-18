@@ -23,6 +23,16 @@
 
 static void setCpuGovernor(const std::string& governor);
 
+// R1 (next page): same line on the next page, the last item on the last page,
+// back to the first item when the last one is already selected
+static int nextPageIndex(int index, int itemsPerPage, int count) {
+    if (count <= 0)
+        return 0;
+    if (index >= count - 1)
+        return 0;
+    return std::min(index + itemsPerPage, count - 1);
+}
+
 #define SCREEN_TIMEOUT_MS 60000 // 60s
 #define CHARGING_SCREEN_TIMEOUT_MS 10000 // 10s on the charging screen
 #define CHARGER_CHECK_INTERVAL_MS 1000 // charger status polling on the charging screen
@@ -559,7 +569,7 @@ void Application::handleCommand(ControlMap cmd) {
                     state.currentRomIndex = 0;
             } else if (cmd == CMD_NEXT_PAGE) { // DOWN
                 const System& system = menu.getSystems()[state.currentSystemIndex];
-                state.currentRomIndex = (state.currentRomIndex + theme.getIntValue(Configuration::ITEMS)) % system.getRoms().size();
+                state.currentRomIndex = nextPageIndex(state.currentRomIndex, theme.getIntValue(Configuration::ITEMS), system.getRoms().size());
             } else if (cmd == CMD_ENTER && inSearchResults) {
                 // Launch from the search results: save the position from before the search,
                 // so we come back there when leaving the game
@@ -1092,7 +1102,7 @@ bool Application::handleFolderView(ControlMap cmd) {
         case CMD_UP:        folderIndex = (folderIndex + n - 1) % n; break;
         case CMD_DOWN:      folderIndex = (folderIndex + 1) % n; break;
         case CMD_PREV_PAGE: folderIndex = std::max(0, folderIndex - items); break;
-        case CMD_NEXT_PAGE: folderIndex = (folderIndex + items) % n; break;
+        case CMD_NEXT_PAGE: folderIndex = nextPageIndex(folderIndex, items, n); break;
         case CMD_ENTER:
             if (!onFolder)
                 return false; // launch the ROM

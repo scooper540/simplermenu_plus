@@ -53,6 +53,8 @@ private:
     SDL_Surface* romListBgSel = nullptr;
     // Text scroll
     int scrollPixelPosition = 0;
+    std::string scrollTitle;   // selected title the scroll position belongs to
+    int scrollRomIndex = -1;
     Uint32 scrollEndTime = 0;
     Uint32 selectTime = 0;
     int titleWidth = 0;
@@ -372,6 +374,7 @@ public:
     void resetValues() {
         lastLoadedBackground = "";
         lastRom = -1;
+        scrollRomIndex = -1;
         selectTime = SDL_GetTicks();
         scrollPixelPosition = 0;
         scrollEndTime = 0;
