@@ -1349,7 +1349,17 @@ static void setCpuGovernor(const std::string& governor) {
 
 // "Full" = charger plugged and battery already full
 static bool isChargerStatus(const std::string& status) {
-    return status == "Charging" || status == "Full";
+    if (status == "Charging")
+        return true;
+    if (status != "Full")
+        return false;
+    // The driver keeps "Full" after the cable is removed: check the inputs themselves
+    int usb = -1, wall = -1; // -1 = not available on this device
+    if (!(std::ifstream(SYS_CHARGER_USB_ONLINE) >> usb)) usb = -1;
+    if (!(std::ifstream(SYS_CHARGER_WALL_ONLINE) >> wall)) wall = -1;
+    if (usb < 0 && wall < 0)
+        return true; // no information: keep trusting the battery status
+    return usb > 0 || wall > 0;
 }
 
 bool Application::checkChargingScreen() {
